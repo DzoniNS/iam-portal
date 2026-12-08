@@ -1,13 +1,11 @@
-package Identity.and.Access.Management.Portal;
+package rs.metropolitan.iam;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
 @SpringBootApplication
 public class IamPortalApplication {
-
-	public static void main(String[] args) {
-		SpringApplication.run(IamPortalApplication.class, args);
-	}
-
+    public static void main(String[] args) {
+        SpringApplication.run(IamPortalApplication.class, args);
+    }
 }
