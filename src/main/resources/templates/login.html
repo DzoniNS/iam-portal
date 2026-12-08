@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="sr" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Prijava | IAM Portal</title>
+    <link rel="stylesheet" th:href="@{/css/portal.css}">
+</head>
+<body>
+<main class="card">
+    <p class="brand">IAM Portal · SE201</p>
+    <h1>Prijava</h1>
+    <p>Unesite korisničko ime i lozinku.</p>
+    <p class="message error" role="alert" th:if="${param.error}">Prijava nije uspela. Proverite podatke ili status naloga.</p>
+    <p class="message" role="status" th:if="${param.logout}">Uspešno ste se odjavili.</p>
+    <form method="post" th:action="@{/login}">
+        <label for="username">Korisničko ime</label>
+        <input id="username" name="username" autocomplete="username" required autofocus>
+        <label for="password">Lozinka</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required>
+        <button type="submit">Prijavi se</button>
+    </form>
+</main>
+</body>
+</html>

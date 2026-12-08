@@ -32,7 +32,7 @@ public class User {
     @Column(name = "full_name", nullable = false, length = 160)
     private String fullName;
 
-    // Authentication is implemented later; never store plaintext passwords.
+    // BCrypt hash only; the plaintext password never belongs in an entity.
     @Column(name = "password_hash", length = 255)
     private String passwordHash;
 
@@ -68,6 +68,13 @@ public class User {
 
     public void addRole(Role role) { roles.add(Objects.requireNonNull(role)); }
     public void deactivate() { status = AccountStatus.INACTIVE; }
+
+    public void changePasswordHash(String hash) {
+        if (hash == null || !hash.matches("\\$2[aby]\\$\\d{2}\\$[./A-Za-z0-9]{53}")) {
+            throw new IllegalArgumentException("A BCrypt password hash is required");
+        }
+        passwordHash = hash;
+    }
 
     @PreRemove
     private void preventDeletion() {

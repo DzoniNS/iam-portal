@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="sr" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Početna | IAM Portal</title>
+    <link rel="stylesheet" th:href="@{/css/portal.css}">
+</head>
+<body>
+<main class="card">
+    <p class="brand">IAM Portal · SE201</p>
+    <h1>Dobro došli, <span th:text="${fullName}">Korisnik</span></h1>
+    <p>Korisničko ime: <strong th:text="${username}">username</strong></p>
+    <h2>Vaše uloge</h2>
+    <ul><li th:each="role : ${roles}" th:text="${role}">Uloga</li></ul>
+    <p>Ovo je privremena početna stranica. Funkcionalnosti za zahteve i administraciju biće dodate kasnije.</p>
+    <form method="post" th:action="@{/logout}">
+        <button type="submit" class="secondary">Odjavi se</button>
+    </form>
+</main>
+</body>
+</html>

@@ -16,8 +16,8 @@
 -- * Cross-row workflow transitions, deactivation and append-only audit behavior
 --   are enforced by the Java model. Direct SQL can bypass those model rules.
 --   This script intentionally adds no triggers or additional tables.
--- * password_hash is nullable until authentication is implemented. It is
---   reserved for a one-way password hash, never a plaintext password.
+-- * password_hash stores a BCrypt hash, never a plaintext password.
+--   Accounts with a null password_hash cannot authenticate.
 -- * Timestamps are UTC instants, stored as timestamp with time zone.
 -- * Foreign keys use PostgreSQL's default NO ACTION; no cascade deletion.
 

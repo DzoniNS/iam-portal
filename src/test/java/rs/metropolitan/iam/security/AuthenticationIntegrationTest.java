@@ -1,0 +1,155 @@
+package rs.metropolitan.iam.security;
+
+import jakarta.persistence.EntityManager;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.MockMvcPrint;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Transactional;
+import rs.metropolitan.iam.identity.model.Role;
+import rs.metropolitan.iam.identity.model.RoleName;
+import rs.metropolitan.iam.identity.model.User;
+import rs.metropolitan.iam.identity.repository.RoleRepository;
+import rs.metropolitan.iam.identity.repository.UserRepository;
+
+import java.util.UUID;
+import java.util.regex.Pattern;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.hamcrest.Matchers.containsString;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestBuilders.formLogin;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.response.SecurityMockMvcResultMatchers.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@SpringBootTest
+@AutoConfigureMockMvc(print = MockMvcPrint.NONE)
+@Transactional
+class AuthenticationIntegrationTest {
+    @Autowired MockMvc mvc;
+    @Autowired UserRepository users;
+    @Autowired RoleRepository roles;
+    @Autowired PasswordEncoder encoder;
+    @Autowired EntityManager entityManager;
+
+    private final String password = UUID.randomUUID().toString();
+
+    private User account(boolean enabled) {
+        String suffix = UUID.randomUUID().toString();
+        User user = new User("auth-" + suffix, suffix + "@example.test", "Synthetic Login User");
+        user.changePasswordHash(encoder.encode(password));
+        Role role = roles.findByName(RoleName.EMPLOYEE).orElseGet(() -> roles.save(new Role(RoleName.EMPLOYEE)));
+        user.addRole(role);
+        if (!enabled) user.deactivate();
+        users.save(user);
+        entityManager.flush();
+        entityManager.clear();
+        return user;
+    }
+
+    @Test
+    void loginUsesPostgresAndDashboardShowsNameAndRoles() throws Exception {
+        User user = account(true);
+        var result = mvc.perform(formLogin().user(user.getUsername()).password(password))
+            .andExpect(authenticated().withUsername(user.getUsername()).withRoles("EMPLOYEE"))
+            .andExpect(redirectedUrl("/dashboard")).andReturn();
+        mvc.perform(get("/dashboard").session((MockHttpSession) result.getRequest().getSession(false)))
+            .andExpect(status().isOk()).andExpect(view().name("dashboard"))
+            .andExpect(content().string(containsString("Synthetic Login User")))
+            .andExpect(content().string(containsString("EMPLOYEE")))
+            .andExpect(content().string(containsString("name=\"_csrf\"")));
+    }
+
+    @Test
+    void wrongPasswordFailsWithGenericMessage() throws Exception {
+        User user = account(true);
+        mvc.perform(formLogin().user(user.getUsername()).password(UUID.randomUUID().toString()))
+            .andExpect(unauthenticated()).andExpect(redirectedUrl("/login?error"));
+    }
+
+    @Test
+    void unknownUsernameFails() throws Exception {
+        mvc.perform(formLogin().user("missing-" + UUID.randomUUID()).password(password))
+            .andExpect(unauthenticated()).andExpect(redirectedUrl("/login?error"));
+    }
+
+    @Test
+    void inactiveUserCannotLogin() throws Exception {
+        User user = account(false);
+        mvc.perform(formLogin().user(user.getUsername()).password(password))
+            .andExpect(unauthenticated()).andExpect(redirectedUrl("/login?error"));
+    }
+
+    @Test
+    void accountWithoutPasswordCannotLogin() throws Exception {
+        String suffix = UUID.randomUUID().toString();
+        User user = users.save(new User("no-password-" + suffix, suffix + "@example.test", "Synthetic User"));
+        entityManager.flush();
+        mvc.perform(formLogin().user(user.getUsername()).password(password))
+            .andExpect(unauthenticated()).andExpect(redirectedUrl("/login?error"));
+    }
+
+    @Test
+    void loginFormContainsUsableCsrfToken() throws Exception {
+        User user = account(true);
+        var page = mvc.perform(get("/login")).andExpect(status().isOk())
+            .andExpect(view().name("login")).andReturn();
+        var token = Pattern.compile("name=\"_csrf\"[^>]*value=\"([^\"]+)\"")
+            .matcher(page.getResponse().getContentAsString());
+        assertTrue(token.find(), "Login form must contain the CSRF token");
+        mvc.perform(post("/login").session((MockHttpSession) page.getRequest().getSession(false))
+                .param("username", user.getUsername()).param("password", password).param("_csrf", token.group(1)))
+            .andExpect(authenticated()).andExpect(redirectedUrl("/dashboard"));
+    }
+
+    @Test
+    void loginWithoutCsrfIsRejected() throws Exception {
+        User user = account(true);
+        mvc.perform(post("/login").param("username", user.getUsername()).param("password", password))
+            .andExpect(status().isForbidden()).andExpect(unauthenticated());
+    }
+
+    @Test
+    void logoutRequiresCsrfAndInvalidatesSession() throws Exception {
+        User user = account(true);
+        var login = mvc.perform(formLogin().user(user.getUsername()).password(password)).andReturn();
+        var session = (MockHttpSession) login.getRequest().getSession(false);
+        mvc.perform(post("/logout").session(session)).andExpect(status().isForbidden());
+        assertFalse(session.isInvalid());
+        mvc.perform(post("/logout").session(session).with(csrf()))
+            .andExpect(redirectedUrl("/login?logout")).andExpect(unauthenticated());
+        assertTrue(session.isInvalid());
+        mvc.perform(get("/dashboard")).andExpect(status().is3xxRedirection());
+    }
+
+    @Test
+    void getLogoutDoesNotEndSession() throws Exception {
+        User user = account(true);
+        var login = mvc.perform(formLogin().user(user.getUsername()).password(password)).andReturn();
+        var session = (MockHttpSession) login.getRequest().getSession(false);
+        mvc.perform(get("/logout").session(session));
+        assertFalse(session.isInvalid());
+        mvc.perform(get("/dashboard").session(session)).andExpect(status().isOk()).andExpect(authenticated());
+    }
+
+    @Test
+    void anonymousUserIsRedirectedAnd403PageHasCorrectStatus() throws Exception {
+        mvc.perform(get("/dashboard")).andExpect(redirectedUrl("/login"));
+        mvc.perform(get("/access-denied")).andExpect(status().isForbidden()).andExpect(view().name("access-denied"));
+    }
+
+    @Test
+    void passwordStorageUsesSaltedBcryptAndRejectsPlaintext() {
+        User user = account(true);
+        String stored = users.findById(user.getId()).orElseThrow().getPasswordHash();
+        assertNotEquals(password, stored);
+        assertTrue(encoder.matches(password, stored));
+        assertNotEquals(stored, encoder.encode(password));
+        assertThrows(IllegalArgumentException.class, () -> user.changePasswordHash(password));
+    }
+}
