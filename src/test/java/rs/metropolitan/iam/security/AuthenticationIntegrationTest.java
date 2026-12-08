@@ -27,6 +27,7 @@ import static org.springframework.security.test.web.servlet.response.SecurityMoc
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+@org.springframework.test.context.ActiveProfiles("test")
 @SpringBootTest
 @AutoConfigureMockMvc(print = MockMvcPrint.NONE)
 @Transactional
@@ -58,6 +59,9 @@ class AuthenticationIntegrationTest {
         var result = mvc.perform(formLogin().user(user.getUsername()).password(password))
             .andExpect(authenticated().withUsername(user.getUsername()).withRoles("EMPLOYEE"))
             .andExpect(redirectedUrl("/dashboard")).andReturn();
+        var context = (org.springframework.security.core.context.SecurityContext)
+            result.getRequest().getSession(false).getAttribute("SPRING_SECURITY_CONTEXT");
+        assertNull(((PortalUserDetails) context.getAuthentication().getPrincipal()).getPassword());
         mvc.perform(get("/dashboard").session((MockHttpSession) result.getRequest().getSession(false)))
             .andExpect(status().isOk()).andExpect(view().name("dashboard"))
             .andExpect(content().string(containsString("Synthetic Login User")))
@@ -151,5 +155,18 @@ class AuthenticationIntegrationTest {
         assertTrue(encoder.matches(password, stored));
         assertNotEquals(stored, encoder.encode(password));
         assertThrows(IllegalArgumentException.class, () -> user.changePasswordHash(password));
+    }
+
+    @Test
+    void loginLoadsAllRolesFromDatabase() throws Exception {
+        User user = account(true);
+        User managed = users.findById(user.getId()).orElseThrow();
+        for (RoleName name : new RoleName[]{RoleName.MANAGER, RoleName.AUDITOR}) {
+            managed.addRole(roles.findByName(name).orElseGet(() -> roles.save(new Role(name))));
+        }
+        entityManager.flush();
+        entityManager.clear();
+        mvc.perform(formLogin().user(user.getUsername()).password(password))
+            .andExpect(authenticated().withUsername(user.getUsername()).withRoles("EMPLOYEE", "MANAGER", "AUDITOR"));
     }
 }

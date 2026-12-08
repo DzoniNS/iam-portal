@@ -5,6 +5,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
 import rs.metropolitan.iam.security.PortalUserDetails;
 
 @Controller
@@ -24,7 +25,8 @@ public class PageController {
         return "dashboard";
     }
 
-    @GetMapping("/access-denied")
+    // Security forwards retain the original method (including POST/DELETE).
+    @RequestMapping("/access-denied")
     public String accessDenied(HttpServletResponse response) {
         response.setStatus(HttpServletResponse.SC_FORBIDDEN);
         return "access-denied";

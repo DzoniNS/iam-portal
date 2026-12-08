@@ -1,0 +1,154 @@
+= IAM Portal autentifikacija i autorizacija
+
+Aplikacija koristi PostgreSQL naloge iz tabele users, BCrypt hash lozinke i
+sesijsku autentifikaciju. Struktura ostaje na sedam tabela. HTTP RBAC i osnovne
+stranice su implementirani; poslovni servisi i provere vlasništva još nisu.
+
+== Prijava i lozinke
+
+DatabaseUserDetailsService učitava korisnika i njegove uloge unutar read-only
+transakcije. PortalUserDetails je odvojen od JPA entiteta i sadrži ID,
+korisničko ime, puno ime i ROLE_ authorities. Nakon prijave Spring briše hash
+iz sesijskog principal objekta.
+
+BCryptPasswordEncoder koristi faktor 12. User.changePasswordHash prihvata samo
+BCrypt format; pozivalac mora najpre pozvati PasswordEncoder.encode.
+Nije implementirana javna registracija niti promena lozinke preko HTTP-a.
+Neaktivni korisnici i korisnici bez password_hash ne mogu se prijaviti.
+Pogrešna lozinka, nepostojeći i deaktivirani nalog dobijaju istu poruku na login stranici.
+
+GET /login prikazuje formu, POST /login obrađuje prijavu.
+GET /dashboard prikazuje puno ime, korisničko ime i sve uloge.
+POST /logout zahteva CSRF token, briše autentifikaciju, invalidira sesiju
+i briše JSESSIONID kolačić. GET /logout ne odjavljuje korisnika.
+Thymeleaf th:action na POST formama automatski dodaje CSRF token.
+CSRF zaštita nije isključena. Podrazumevana zaštita od session fixation ostaje uključena.
+403 prikaz podržava forward i za zabranjene POST/DELETE zahteve.
+
+== Matrica HTTP autorizacije
+
+[cols="2,4,3",options="header"]
+|===
+|Metod |Ruta |Dozvola
+|GET |/login, /css/**, /access-denied |Javno; poslednja ruta vraća 403
+|GET |/, /dashboard |Prijavljen korisnik
+|GET |/requests/mine, /requests/mine/** |Prijavljen korisnik
+|POST |/requests |Prijavljen korisnik
+|GET |/manager/requests, /manager/requests/** |MANAGER
+|POST |/requests/{id}/approve, /requests/{id}/reject |MANAGER
+|POST |/requests/{id}/complete |IAM_ADMIN
+|Sve, uz CSRF za izmene |/admin/users/**, /admin/resources/** |IAM_ADMIN
+|GET |/requests/all/**, /audit/**, /statistics/** |IAM_ADMIN, IT_SECURITY ili AUDITOR
+|Ostalo |Nepoznate rute i nedozvoljeni metodi |Zabranjeno
+|===
+
+Osnovne putanje bez završne kose crte takođe su obuhvaćene.
+IT_SECURITY i AUDITOR daju samo pravo pregleda zajedničkih podataka.
+Kao i svi prijavljeni korisnici, mogu podnositi sopstvene zahteve.
+Više uloga kombinuje dozvole: MANAGER + AUDITOR može pregledati sve i pristupiti
+rutama za odlučivanje, ali ne dobija IAM_ADMIN privilegije.
+IAM_ADMIN bez MANAGER uloge ne dobija pravo odlučivanja.
+
+Poslovne HTTP rute su rezervisane pravilima, ali njihovi kontroleri još ne postoje.
+Dozvoljen zahtev zato trenutno može dobiti 404. U RBAC testovima postoje
+isključivo test-kontroleri koji vraćaju 200, kako 404 ne bi prikrio grešku u autorizaciji.
+U aplikacionom JAR-u ti test-kontroleri ne postoje.
+
+== Zaštita poslovnih metoda i preostala pravila
+
+@EnableMethodSecurity je uključen. Pripremljene su anotacije:
+
+* @CanUseOwnRequests: prijavljen korisnik.
+* @CanDecideRequests: MANAGER.
+* @CanAdminister: IAM_ADMIN.
+* @CanReadAll: IAM_ADMIN, IT_SECURITY ili AUDITOR.
+
+Anotacije su testirane na Spring-managed test-beanovima.
+Zaštita se primenjuje na pozive kroz Spring proxy; ne na self-invocation.
+
+Ove anotacije kontrolišu samo uloge. Pri izradi poslovnih servisa obavezno dodati:
+
+* Proveru da zahtev pripada prijavljenom korisniku za sopstveni pregled.
+* Proveru da je podnosilac direktno podređen prijavljenom rukovodiocu.
+* Zabranu odlučivanja o sopstvenom zahtevu, čak i uz više uloga.
+* Transakcijsko realizovanje samo odobrenog zahteva i kreiranje jednog granta.
+  Model već čuva prelaze statusa i jedinstvenost granta; servis još ne postoji.
+
+Promena uloga ili deaktivacija naloga ne prekida već postojeću sesiju.
+Nova prijava učitava aktuelno stanje iz baze. Trenutno nema trenutne revokacije sesija,
+resetovanja lozinki, rate limiting-a, 2FA niti audit zapisa za prijavu/odjavu.
+To nisu implementirane produkcione funkcionalnosti.
+
+== Opcioni demonstracioni podaci
+
+Demonstraciona inicijalizacija radi samo kada je aktivan profil dev i kada je
+IAM_DEMO_ENABLED=true. Isključena je ako je aktivan i prod ili test.
+Podrazumevano je isključena. Ne koristiti je nad stvarnim ili produkcionim podacima.
+
+[cols="1,1",options="header"]
+|===
+|Korisnik |Uloga
+|stefan |EMPLOYEE
+|bojan |MANAGER
+|nikola |IAM_ADMIN
+|filip |IT_SECURITY
+|milan |AUDITOR
+|===
+
+Bojan je Nikolin rukovodilac. Stefan nema automatski dodeljenog rukovodioca.
+Fiktivne e-mail adrese koriste domen demo.example.test.
+
+Pre pokretanja, lokalno postaviti environment promenljive:
+
+* IAM_DB_PASSWORD: postojeća lozinka PostgreSQL korisnika.
+* IAM_DEMO_PASSWORD: inicijalna lozinka demo naloga, najmanje 12 znakova,
+  najviše 72 UTF-8 bajta. Ne unositi je u kod, application.properties ili Git.
+* SPRING_PROFILES_ACTIVE=dev.
+* IAM_DEMO_ENABLED=true.
+
+Za Windows može se koristiti dijalog Environment Variables, pa otvoriti nov
+PowerShell/IntelliJ da preuzme promenljive. Lozinku ne stavljati kao argument komande.
+
+[source,powershell]
+----
+.\mvnw.cmd spring-boot:run
+----
+
+Otvoriti http://localhost:8080/login i koristiti jedno od pet imena i vrednost
+IAM_DEMO_PASSWORD. Ako već radi starija aplikacija na portu 8080, zaustaviti
+tu instancu pre pokretanja nove.
+
+Inicijalizator upisuje samo BCrypt hash i ništa ne ispisuje od lozinki.
+Ponovno pokretanje dodaje samo nedostajuće demo naloge. Postojećim nalozima
+ne menja lozinku, uloge, status ni rukovodioca. Promena IAM_DEMO_PASSWORD zato
+ne resetuje postojeće lozinke. Ako svi nalozi postoje, promenljiva nije potrebna.
+Ako isto korisničko ime postoji sa drugom e-mail adresom, pokretanje inicijalizacije
+prekida se bez preuzimanja ili menjanja tog naloga. Upisi su u jednoj transakciji.
+
+Nakon prvog pokretanja IAM_DEMO_ENABLED može se postaviti na false,
+a IAM_DEMO_PASSWORD ukloniti iz okruženja. Sačuvani demo nalozi i hash-evi ostaju.
+
+== Testiranje
+
+[source,powershell]
+----
+.\mvnw.cmd clean verify
+----
+
+Integracioni testovi koriste profil test, postojeću PostgreSQL konekciju i
+sintetičke naloge sa slučajnim imenima na example.test domenu. Podaci se vraćaju
+rollback-om. Sekvence identiteta mogu napredovati iako su redovi vraćeni.
+Testovi ne uključuju demonstracioni inicijalizator.
+DemoDataInitializerTest koristi mock repozitorijume i ne pristupa bazi.
+Testni BCrypt faktor 4 koristi se samo u tim unit testovima; aplikacija koristi 12.
+MockMvc ne ispisuje sadržaj login zahteva ni pri neuspehu testa.
+
+Pokriveni su stari model podataka, uspešna i neuspešna prijava, deaktivirani
+nalog, nalog bez lozinke, višestruke uloge iz PostgreSQL-a, dashboard,
+CSRF na prijavi i izmenama, POST odjava, matrica HTTP uloga, metodska zaštita,
+403 prikaz, ponovljivost i zaštitni uslovi demo inicijalizacije.
+
+== Reference
+
+* https://docs.spring.io/spring-security/reference/servlet/authentication/passwords/[Spring Security username/password authentication]
+* https://docs.spring.io/spring-security/reference/servlet/authorization/method-security.html[Spring Security method security]

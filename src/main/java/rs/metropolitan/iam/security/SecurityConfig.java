@@ -5,11 +5,13 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 
 @Configuration
+@EnableMethodSecurity
 public class SecurityConfig {
     @Bean
     PasswordEncoder passwordEncoder() { return new BCryptPasswordEncoder(12); }
@@ -21,6 +23,16 @@ public class SecurityConfig {
                 .dispatcherTypeMatchers(DispatcherType.ERROR, DispatcherType.FORWARD).permitAll()
                 .requestMatchers(HttpMethod.GET, "/login", "/access-denied", "/css/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/", "/dashboard").authenticated()
+                .requestMatchers(HttpMethod.GET, "/requests/mine", "/requests/mine/**").authenticated()
+                .requestMatchers(HttpMethod.POST, "/requests").authenticated()
+                .requestMatchers(HttpMethod.GET, "/manager/requests", "/manager/requests/**").hasRole("MANAGER")
+                .requestMatchers(HttpMethod.POST, "/requests/*/approve", "/requests/*/reject").hasRole("MANAGER")
+                .requestMatchers(HttpMethod.POST, "/requests/*/complete").hasRole("IAM_ADMIN")
+                .requestMatchers("/admin/users", "/admin/users/**", "/admin/resources", "/admin/resources/**")
+                    .hasRole("IAM_ADMIN")
+                .requestMatchers(HttpMethod.GET, "/requests/all", "/requests/all/**",
+                    "/audit", "/audit/**", "/statistics", "/statistics/**")
+                    .hasAnyRole("IAM_ADMIN", "IT_SECURITY", "AUDITOR")
                 .anyRequest().denyAll())
             .formLogin(form -> form.loginPage("/login")
                 .defaultSuccessUrl("/dashboard", true)

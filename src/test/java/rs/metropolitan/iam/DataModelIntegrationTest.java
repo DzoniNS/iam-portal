@@ -23,6 +23,7 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 
 // Real PostgreSQL configured through IAM_DB_PASSWORD. Every test rolls back its data.
+@org.springframework.test.context.ActiveProfiles("test")
 @SpringBootTest
 @Transactional
 class DataModelIntegrationTest {
