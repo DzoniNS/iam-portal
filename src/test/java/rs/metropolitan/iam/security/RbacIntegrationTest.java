@@ -66,7 +66,7 @@ class RbacIntegrationTest {
         }
         mvc.perform(post("/requests/1/complete").with(user("probe").roles(role.name())).with(csrf()))
             .andExpect(status().is(admin ? 200 : 403));
-        for (String path : new String[]{"/admin/users", "/admin/resources"}) {
+        for (String path : new String[]{"/admin/users/probe", "/admin/resources/probe"}) {
             for (HttpMethod method : new HttpMethod[]{HttpMethod.GET, HttpMethod.POST, HttpMethod.PUT,
                     HttpMethod.PATCH, HttpMethod.DELETE}) {
                 mvc.perform(request(method, path).with(user("probe").roles(role.name())).with(csrf()))
@@ -91,7 +91,7 @@ class RbacIntegrationTest {
         mvc.perform(get("/audit").with(user("probe").roles("MANAGER", "AUDITOR"))).andExpect(status().isOk());
         mvc.perform(post("/requests/1/complete").with(user("probe").roles("MANAGER", "AUDITOR")).with(csrf()))
             .andExpect(status().isForbidden()).andExpect(forwardedUrl("/access-denied"));
-        mvc.perform(post("/admin/users").with(user("probe").roles("MANAGER", "AUDITOR")).with(csrf()))
+        mvc.perform(post("/admin/users/probe").with(user("probe").roles("MANAGER", "AUDITOR")).with(csrf()))
             .andExpect(status().isForbidden());
     }
 
@@ -125,7 +125,7 @@ class RbacIntegrationTest {
     @Test
     void everyMutationRequiresValidCsrfEvenForAdmin() throws Exception {
         for (String path : new String[]{"/requests", "/requests/1/approve", "/requests/1/reject",
-                "/requests/1/complete", "/admin/users", "/admin/resources"}) {
+                "/requests/1/complete", "/admin/users/probe", "/admin/resources/probe"}) {
             mvc.perform(post(path).with(user("probe").roles("IAM_ADMIN", "MANAGER")))
                 .andExpect(status().isForbidden());
             mvc.perform(post(path).with(user("probe").roles("IAM_ADMIN", "MANAGER")).with(csrf().useInvalidToken()))
@@ -178,7 +178,7 @@ class RbacIntegrationTest {
     @RestController
     static class TestRoutes {
         @RequestMapping(path = {"/requests/mine", "/requests/mine/1", "/requests/all", "/requests/all/1",
-            "/manager/requests", "/audit", "/statistics", "/admin/users", "/admin/resources"},
+            "/manager/requests", "/audit", "/statistics", "/admin/users/probe", "/admin/resources/probe"},
             method = RequestMethod.GET)
         String read() { return "ok"; }
 
@@ -186,7 +186,7 @@ class RbacIntegrationTest {
             "/requests/all", "/audit", "/statistics"}, method = RequestMethod.POST)
         String write() { return "ok"; }
 
-        @RequestMapping(path = {"/admin/users", "/admin/resources"},
+        @RequestMapping(path = {"/admin/users/probe", "/admin/resources/probe"},
             method = {RequestMethod.POST, RequestMethod.PUT, RequestMethod.PATCH, RequestMethod.DELETE})
         String administer() { return "ok"; }
     }

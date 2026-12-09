@@ -132,6 +132,7 @@ class DemoDataInitializerTest {
     @Test
     void initializerRequiresDevProfileAndExplicitOptIn() {
         var runner = new ApplicationContextRunner()
+            .withPropertyValues("spring.profiles.active=isolated", "iam.demo.enabled=false")
             .withUserConfiguration(DemoDataInitializer.class)
             .withBean(UserRepository.class, () -> users)
             .withBean(RoleRepository.class, () -> roles)

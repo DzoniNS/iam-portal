@@ -68,6 +68,18 @@ public class User {
 
     public void addRole(Role role) { roles.add(Objects.requireNonNull(role)); }
     public void deactivate() { status = AccountStatus.INACTIVE; }
+    public void activate() { status = AccountStatus.ACTIVE; }
+
+    public void updateDetails(String username, String email, String fullName) {
+        this.username = Objects.requireNonNull(username);
+        this.email = Objects.requireNonNull(email);
+        this.fullName = Objects.requireNonNull(fullName);
+    }
+
+    public void replaceRoles(Set<Role> roles) {
+        this.roles.clear();
+        this.roles.addAll(Objects.requireNonNull(roles));
+    }
 
     public void changePasswordHash(String hash) {
         if (hash == null || !hash.matches("\\$2[aby]\\$\\d{2}\\$[./A-Za-z0-9]{53}")) {

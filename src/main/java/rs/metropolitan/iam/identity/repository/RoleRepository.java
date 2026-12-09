@@ -10,5 +10,6 @@ public interface RoleRepository extends Repository<Role, Long> {
     Role save(Role entity);
     Optional<Role> findById(Long id);
     List<Role> findAll();
+    List<Role> findAllById(Iterable<Long> ids);
     Optional<Role> findByName(RoleName name);
 }

@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="sr" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Korisnici | IAM Portal</title><link rel="stylesheet" th:href="@{/css/portal.css}"></head>
+<body><main class="card wide">
+<nav><a th:href="@{/dashboard}">Početna</a> · <a th:href="@{/admin/users/new}">Novi korisnik</a></nav>
+<h1>Korisnici</h1><p role="status" th:if="${message}" th:text="${message}"></p>
+<form method="get" th:action="@{/admin/users}">
+<label for="q">Ime, username ili email</label><input id="q" name="q" th:value="${q}" maxlength="200">
+<label for="status">Status</label><select id="status" name="status">
+<option value="">Svi statusi</option><option value="ACTIVE" th:selected="${status != null and status.name() == 'ACTIVE'}">Aktivan</option>
+<option value="INACTIVE" th:selected="${status != null and status.name() == 'INACTIVE'}">Neaktivan</option></select>
+<label for="roleId">Uloga</label><select id="roleId" name="roleId"><option value="">Sve uloge</option>
+<option th:each="role : ${roleOptions}" th:value="${role.id}" th:text="${role.label}" th:selected="${role.id == roleId}"></option></select>
+<button type="submit">Pretraži</button></form>
+<div class="table-scroll"><table><thead><tr><th>Korisnik</th><th>Email</th><th>Uloge</th><th>Rukovodilac</th><th>Status</th><th>Radnje</th></tr></thead>
+<tbody><tr th:each="user : ${users.content}">
+<td><strong th:text="${user.username}"></strong><br><span th:text="${user.fullName}"></span></td>
+<td th:text="${user.email}"></td><td th:text="${#strings.listJoin(user.roles, ', ')}"></td>
+<td th:text="${user.managerName ?: '—'}"></td><td th:text="${user.status}"></td><td>
+<a th:href="@{/admin/users/{id}/edit(id=${user.id})}">Izmeni / resetuj lozinku</a>
+<form method="post" th:action="@{/admin/users/{id}/{action}(id=${user.id},action=${user.status.name() == 'ACTIVE' ? 'deactivate' : 'activate'})}">
+<button type="submit" class="secondary" th:text="${user.status.name() == 'ACTIVE' ? 'Deaktiviraj' : 'Aktiviraj'}"></button></form>
+</td></tr><tr th:if="${users.empty}"><td colspan="6">Nema rezultata.</td></tr></tbody></table></div>
+<nav class="pagination">
+<a th:if="${users.hasPrevious()}" th:href="@{/admin/users(q=${q},status=${status},roleId=${roleId},page=${users.number - 1})}">Prethodna</a>
+<span th:text="|${users.number + 1} / ${users.totalPages == 0 ? 1 : users.totalPages}|"></span>
+<a th:if="${users.hasNext()}" th:href="@{/admin/users(q=${q},status=${status},roleId=${roleId},page=${users.number + 1})}">Sledeća</a>
+</nav></main></body></html>

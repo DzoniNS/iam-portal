@@ -1,0 +1,54 @@
+# IAM Portal — radna pravila
+
+## Kontekst i arhitektura
+Individualni fakultetski projekat SE201. Ne izmišljati dodatne fakultetske zahteve.
+Modularni monolit, paket `rs.metropolitan.iam`, moduli identity, resource, access,
+audit i zajednička security/web infrastruktura. Troslojni tok:
+Thymeleaf/kontroler → transakcijski servis → Spring Data JPA repozitorijum.
+Entiteti ne smeju direktno biti modeli administratorskih formi.
+
+## Tehnologije
+Java 21, postojeći Spring Boot 4.2.0, Maven Wrapper, PostgreSQL 19,
+Spring Data JPA, Spring Security, BCrypt, Thymeleaf, JUnit/MockMvc.
+Bez novih frontend framework-a i nepotrebnih biblioteka.
+
+## Model i poslovna pravila
+Tačno sedam tabela: users, roles, user_roles, resources, access_requests,
+access_grants, audit_logs. Uloge: EMPLOYEE, MANAGER, IAM_ADMIN, IT_SECURITY, AUDITOR.
+Zahtevi: SUBMITTED, APPROVED, REJECTED, COMPLETED; obavezno obrazloženje,
+donosilac i vreme odluke; samo odobren zahtev može biti realizovan;
+najviše jedan grant po zahtevu. Korisnici imaju više uloga i opcionog rukovodioca.
+Bez sopstvenog rukovodioca i ciklusa. Korisnike/resurse deaktivirati, ne brisati.
+Samo IAM_ADMIN administrira korisnike i resurse. Bez samodeaktivacije,
+uklanjanja sopstvene IAM_ADMIN uloge ili gubitka poslednjeg aktivnog administratora.
+Audit i poslovna izmena moraju biti u istoj transakciji.
+Kontrola vlasništva zahteva, podređenosti i zabrana samoodobravanja pripadaju
+budućim poslovnim servisima; ne predstavljati ih kao završene.
+
+## Bezbednost
+Autorizacija na HTTP i servisnom nivou; za osetljive servise proveriti aktuelni
+status i uloge iz baze, ne samo stare authorities iz sesije.
+CSRF ostaje uključen; izmene samo POST/PUT/PATCH/DELETE, odjava POST.
+Lozinke obrađivati isključivo preko PasswordEncoder-a; nikada u logove, Git,
+DTO prikaz ili audit ne upisivati lozinku/hash/tajnu.
+IAM_DB_PASSWORD i IAM_DEMO_PASSWORD dolaze iz okruženja.
+Demo podaci su opcioni, fiktivni, ponovljivi i ograničeni na dev profil.
+Ne menjati privilegije ili lozinke stvarne baze radi testiranja.
+
+## Kod i provere
+Constructor injection, jasna imena, mali DTO-i, validacija i u kontroleru i u
+servisu. Ne koristiti Lombok niti komplikovane generičke obrasce.
+Servisne transakcije štite poslovne invarijante i audit; konkurentne izmene
+ne smeju zaobići zaštitu administratora i hijerarhije.
+Testovi koriste zasebnu lokalnu PostgreSQL instancu/bazu iam_test,
+ne iam_db. Pokrenuti scripts/test.ps1; privremeni klaster je Git-ignorisan.
+Fizičko čišćenje podataka dozvoljeno je samo u potvrđenoj izolovanoj iam_test bazi.
+Proveriti clean verify, sedam tabela, Git diff i odsustvo tajni.
+
+## Git i status
+Razvoj iz develop preko smislenih feature grana. Commit poruke prema dogovoru
+sa korisnikom; ne praviti veštačke commit-e radi broja. Plan projekta je 10–15
+smislenih commit-a tokom celog razvoja. Spajati tek nakon uspešnih provera.
+Bez GitHub objavljivanja dok korisnik to ne zatraži.
+Posle svake završene razvojne faze ažurirati PROJECT_STATUS.md: funkcionalnosti,
+provere, istorija, ograničenja i sledeći zadaci. Ne navoditi neizvršene testove.

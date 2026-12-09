@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="sr" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Podaci korisnika | IAM Portal</title><link rel="stylesheet" th:href="@{/css/portal.css}"></head>
+<body><main class="card"><a th:href="@{/admin/users}">Korisnici</a>
+<h1 th:text="${userId == null ? 'Novi korisnik' : 'Izmena korisnika'}"></h1>
+<p th:if="${message}" th:text="${message}" role="status"></p>
+<form method="post" th:object="${form}" th:action="${userId == null} ? @{/admin/users} : @{/admin/users/{id}(id=${userId})}">
+<ul class="error" role="alert" th:if="${#fields.hasErrors('*')}"><li th:each="error : ${#fields.allErrors()}" th:text="${error}"></li></ul>
+<label for="username">Korisničko ime</label><input id="username" th:field="*{username}" required maxlength="80">
+<label for="email">Email</label><input id="email" type="email" th:field="*{email}" required maxlength="254">
+<label for="fullName">Ime i prezime</label><input id="fullName" th:field="*{fullName}" required maxlength="160">
+<fieldset><legend>Uloge</legend><label class="check" th:each="role : ${roleOptions}">
+<input type="checkbox" th:field="*{roleIds}" th:value="${role.id}"><span th:text="${role.label}"></span>
+</label></fieldset>
+<label for="managerId">Rukovodilac</label><select id="managerId" th:field="*{managerId}">
+<option value="">Bez rukovodioca</option><option th:each="manager : ${managerOptions}" th:if="${manager.id != userId}" th:value="${manager.id}" th:text="${manager.label}"></option></select>
+<div th:if="${userId == null}"><label for="password">Početna lozinka</label>
+<input id="password" name="password" type="password" autocomplete="new-password" required minlength="12">
+<p>Najmanje 12 znakova, najviše 72 UTF-8 bajta.</p></div>
+<button type="submit">Sačuvaj</button></form>
+<section th:if="${userId != null}"><h2>Resetovanje lozinke</h2>
+<form method="post" th:action="@{/admin/users/{id}/password(id=${userId})}">
+<label for="newPassword">Nova lozinka</label><input id="newPassword" name="password" type="password" autocomplete="new-password" required minlength="12">
+<p>Najmanje 12 znakova, najviše 72 UTF-8 bajta. Lozinka se ne prikazuje nakon slanja.</p>
+<button type="submit" class="secondary">Resetuj lozinku</button></form></section>
+</main></body></html>

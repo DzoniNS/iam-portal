@@ -65,3 +65,4 @@ logs/
 *.dump
 *.backup
 hs_err_pid*
+.test-postgres/

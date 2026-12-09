@@ -11,3 +11,12 @@ button.secondary { background: #334155; }
 a { color: #1d4ed8; }
 :focus-visible { outline: 3px solid #b45309; outline-offset: 3px; }
 .message { padding: .75rem; background: #ecfdf5; } .error { background: #fff1f2; color: #9f1239; }
+.wide { max-width: 76rem; }
+select { width: 100%; padding: .65rem; font: inherit; margin-top: .4rem; }
+fieldset { margin: 1rem 0; border: 1px solid #cbd5e1; }
+.check { display: flex; align-items: center; gap: .6rem; }
+.check input { width: auto; }
+.table-scroll { overflow-x: auto; margin: 1.5rem 0; }
+table { width: 100%; border-collapse: collapse; text-align: left; }
+th, td { padding: .75rem; border-bottom: 1px solid #cbd5e1; vertical-align: top; }
+.pagination { display: flex; gap: 1rem; align-items: center; }
