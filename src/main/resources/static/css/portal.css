@@ -20,3 +20,4 @@ fieldset { margin: 1rem 0; border: 1px solid #cbd5e1; }
 table { width: 100%; border-collapse: collapse; text-align: left; }
 th, td { padding: .75rem; border-bottom: 1px solid #cbd5e1; vertical-align: top; }
 .pagination { display: flex; gap: 1rem; align-items: center; }
+textarea { box-sizing: border-box; width: 100%; font: inherit; padding: .75rem; }

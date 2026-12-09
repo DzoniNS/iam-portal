@@ -35,6 +35,16 @@ public class ITResource {
     }
 
     public void deactivate() { active = false; }
+    public void activate() { active = true; }
+    public void updateDetails(String code, String name, String description) {
+        this.code = Objects.requireNonNull(code);
+        this.name = Objects.requireNonNull(name);
+        this.description = description;
+    }
+    @PreRemove
+    private void preventDeletion() {
+        throw new IllegalStateException("Deactivate resources instead of deleting them");
+    }
     public Long getId() { return id; }
     public String getCode() { return code; }
     public String getName() { return name; }

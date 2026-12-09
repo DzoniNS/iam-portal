@@ -1,0 +1,132 @@
+= Administracija korisnika i IT resursa
+
+== Implementirani slojevi
+
+UserController i ResourceController koriste forme i DTO prikaze bez hash-a.
+UserService i ResourceService nose poslovna pravila i transakcije.
+Repozitorijumi i dalje ne izlažu fizičko brisanje. ITResource ima i JPA zabranu
+brisanja. Kontroleri eksplicitno dozvoljavaju polja forme; status i lozinka
+korisnika menjaju se zasebnim POST radnjama.
+
+Obavezna polja, dužine i email proveravaju se u MVC i ponovo u servisima.
+Korisničko ime i email se trimuju i čuvaju malim slovima; šifra resursa velikim.
+Jedinstvenost proverava servis, a UNIQUE ograničenja ostaju poslednja zaštita baze.
+Forme lozinke nemaju th:value i nikada ne vraćaju prosleđenu lozinku u HTML.
+
+== Autorizacija i poslovna pravila
+
+Samo IAM_ADMIN pristupa /admin/users i /admin/resources, i odgovarajućim servisima.
+CurrentUser dodatno proverava aktivan status i aktuelnu administratorsku ulogu
+iz baze. Oduzeta uloga ili deaktivacija zato blokiraju nove administrativne
+operacije i kada u sesiji postoje stari authorities.
+Svi aktivni prijavljeni korisnici mogu čitati /resources; ova ruta uvek prikazuje
+samo aktivne resurse, bez obzira na prosleđen active filter.
+Dashboard pokazuje navigaciju prema ulogama iz sesije.
+
+Administracija korisnika sprečava:
+
+* Dupliran username/email i dodelu nepostojeće uloge/rukovodioca.
+* Sopstvenog rukovodioca i ciklus proizvoljne dužine.
+* Samodeaktivaciju i uklanjanje sopstvene IAM_ADMIN uloge.
+* Gubitak poslednjeg aktivnog IAM administratora.
+* Promenu hash-a ili statusa preko opšte forme za izmenu.
+
+Svaka administrativna izmena korisnika uzima PostgreSQL transakcijski advisory
+lock (201, 1) pre čitanja aktuelnog administratora i hijerarhije. Time su
+provera poslednjeg administratora i kontrola ciklusa zaštićene i od
+istovremenih zahteva iz više instanci aplikacije.
+Resursi koriste zasebni lock (201, 2). To je jednostavno rešenje za obim
+studentskog projekta; svi upisi u odgovarajućem modulu su serijalizovani.
+
+Rukovodilac mora biti postojeći korisnik; nije uveden dodatni zahtev da već ima
+MANAGER ulogu. Nema fizičkog brisanja, pa istorijske veze zahteva ostaju sačuvane.
+
+== Audit
+
+AuditService koristi Propagation.MANDATORY: ne može snimiti administrativni
+događaj izvan postojeće transakcije. Neuspeh audita vraća i poslovnu promenu.
+Zapisi sadrže izvršioca, akciju, UTC vreme i tip/ID predmeta aktivnosti.
+Dodela/uklanjanje uloge dodaje samo naziv enum uloge u details.
+Nema lozinke, hash-a, unetog slobodnog teksta ili punog sadržaja korisničke forme.
+
+Za postojeću bazu proširiti audit_logs_action_check skriptom
+docs/database/002_administration_audit_actions.sql.
+To je transakcijska DDL izmena postojećeg ograničenja, bez nove tabele ili
+promene redova. Hibernate ddl-auto=update ne proširuje pouzdano postojeća
+CHECK ograničenja; skripta je zato eksplicitna.
+docs/database/schema.sql dokumentuje konačnu strukturu za praznu bazu.
+
+== HTTP rute za ručnu proveru
+
+[cols="1,3,3",options="header"]
+|===
+|Metod |Ruta |Namena
+|GET |/dashboard |Navigacija
+|GET |/admin/users |Lista, q/status/roleId filteri, page
+|GET |/admin/users/new |Forma kreiranja
+|POST |/admin/users |Kreiranje, uključujući početnu lozinku
+|GET |/admin/users/{id}/edit |Podaci, uloge, rukovodilac i reset lozinke
+|POST |/admin/users/{id} |Izmena podataka i uloga
+|POST |/admin/users/{id}/activate ili /deactivate |Status
+|POST |/admin/users/{id}/password |Administratorski reset BCrypt lozinke
+|GET |/resources |Aktivni resursi, q i page
+|GET |/admin/resources |Svi resursi, q/active filteri, page
+|GET |/admin/resources/new |Forma kreiranja
+|POST |/admin/resources |Kreiranje
+|GET |/admin/resources/{id}/edit |Forma izmene
+|POST |/admin/resources/{id} |Izmena
+|POST |/admin/resources/{id}/activate ili /deactivate |Status
+|===
+
+Liste imaju po 20 redova. Sve izmene zahtevaju CSRF token.
+Nema DELETE ruta. Lozinka za kreiranje/reset mora imati najmanje 12 znakova
+i najviše 72 UTF-8 bajta, kao kod demo inicijalizacije.
+
+== Demo resursi
+
+Postojeći dev profil i IAM_DEMO_ENABLED=true uključuju i pet simuliranih resursa:
+Active Directory – VPN Access, SAP – Finance Reporting, CyberArk – Privileged
+Access, Microsoft 365 – SharePoint Access i Service Desk – Operator Access.
+Šifre počinju sa DEMO_. Ponovljeno pokretanje dodaje samo nedostajuće šifre,
+ne aktivira i ne prepisuje postojeće resurse.
+Nema poziva ka spoljnim sistemima. Inicijalno demo punjenje nije radnja
+prijavljenog administratora i ne generiše administrativne audit događaje.
+
+== Izolovano testiranje
+
+Pokrenuti iz korena projekta:
+
+[source,powershell]
+----
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/test.ps1
+----
+
+ExecutionPolicy važi samo za taj proces, ne menja Windows podešavanja.
+Skripta koristi postojeće PostgreSQL 19 binarne datoteke, inicijalizuje lokalni
+klaster u Git-ignorisanom .test-postgres, sluša isključivo 127.0.0.1:55432,
+koristi test korisnika/bazu iam_test i lokalnu trust autentifikaciju.
+U tom klasteru ne sme biti stvarnih podataka ili tajni.
+Pokreće clean verify, ispisuje strukturu i zaustavlja klaster u finally bloku,
+čak i pri neuspehu testova. Port koji je već zauzet ne preuzima.
+Opcioni parametri: -PostgresBin i -MavenRepository.
+
+IsolatedPostgresTest nameće test datasource kroz DynamicPropertySource,
+tako da Windows datasource promenljive ne mogu preusmeriti testove na iam_db.
+Hibernate kreira sveže test tabele pri podizanju konteksta.
+Administratorski testovi proveravaju current_database() pre fizičkog čišćenja.
+Prethodni testovi modela/autentifikacije koriste rollback; demo testovi koriste
+mock repozitorijume. Testovi uključuju stvarne Thymeleaf prikaze, CSRF,
+servisnu autorizaciju, konkurentne upise i rollback pri neuspehu audita.
+
+== Ograničenja
+
+Nema workflow servisa za zahteve, odobravanje ili realizaciju.
+Zaštita vlasništva/podređenosti zahteva i zabrana samoodobravanja ostaju
+naredna faza. Ne postoje audit pregled, statistika ili produkcione integracije.
+Postojeće sesije nisu globalno poništene posle resetovanja lozinke/deaktivacije;
+novi administrativni i kataloški servisi proveravaju trenutno stanje baze.
+Ime/uloge prikazani na Dashboard-u osvežavaju se novom prijavom.
+Audit nije zaštićen od direktnog SQL-a korisnika koji ima privilegije vlasnika baze.
+Nema optimističkog konflikta za dve forme otvorene pre izmene: kasniji validan
+upis može prepisati ranije podatke, ali ne može zaobići administratorska
+pravila i cikluse jer ih servis ponovo proverava pod transakcijskim lock-om.

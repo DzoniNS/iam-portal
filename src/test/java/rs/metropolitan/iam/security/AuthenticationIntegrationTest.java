@@ -31,7 +31,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc(print = MockMvcPrint.NONE)
 @Transactional
-class AuthenticationIntegrationTest {
+class AuthenticationIntegrationTest extends rs.metropolitan.iam.IsolatedPostgresTest {
     @Autowired MockMvc mvc;
     @Autowired UserRepository users;
     @Autowired RoleRepository roles;

@@ -13,7 +13,14 @@
     <p>Korisničko ime: <strong th:text="${username}">username</strong></p>
     <h2>Vaše uloge</h2>
     <ul><li th:each="role : ${roles}" th:text="${role}">Uloga</li></ul>
-    <p>Ovo je privremena početna stranica. Funkcionalnosti za zahteve i administraciju biće dodate kasnije.</p>
+    <nav aria-label="Funkcionalnosti">
+        <p><a th:href="@{/resources}">Katalog aktivnih resursa</a></p>
+        <div th:if="${roles.contains('IAM_ADMIN')}">
+            <p><a th:href="@{/admin/users}">Upravljanje korisnicima</a></p>
+            <p><a th:href="@{/admin/resources}">Upravljanje resursima</a></p>
+        </div>
+    </nav>
+    <p>Podnošenje i obrada zahteva biće dodati u narednoj fazi.</p>
     <form method="post" th:action="@{/logout}">
         <button type="submit" class="secondary">Odjavi se</button>
     </form>

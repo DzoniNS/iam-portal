@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="sr" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Katalog resursa | IAM Portal</title><link rel="stylesheet" th:href="@{/css/portal.css}"></head>
+<body><main class="card wide"><nav><a th:href="@{/dashboard}">Početna</a>
+<span th:if="${admin}"> · <a th:href="@{/admin/resources/new}">Novi resurs</a></span></nav>
+<h1 th:text="${admin ? 'Administracija resursa' : 'Aktivni IT resursi'}"></h1>
+<p th:if="${message}" th:text="${message}" role="status"></p>
+<form method="get" th:action="${admin} ? @{/admin/resources} : @{/resources}">
+<label for="q">Pretraga po šifri, nazivu i opisu</label><input id="q" name="q" th:value="${q}" maxlength="200">
+<div th:if="${admin}"><label for="active">Status</label><select id="active" name="active">
+<option value="">Svi</option><option value="true" th:selected="${active == true}">Aktivni</option>
+<option value="false" th:selected="${active == false}">Neaktivni</option></select></div>
+<button type="submit">Pretraži</button></form>
+<div class="table-scroll"><table><thead><tr><th>Šifra</th><th>Naziv</th><th>Opis</th><th th:if="${admin}">Status / radnje</th></tr></thead>
+<tbody><tr th:each="resource : ${resources.content}"><td th:text="${resource.code}"></td>
+<td th:text="${resource.name}"></td><td th:text="${resource.description}"></td><td th:if="${admin}">
+<span th:text="${resource.active ? 'Aktivan' : 'Neaktivan'}"></span> ·
+<a th:href="@{/admin/resources/{id}/edit(id=${resource.id})}">Izmeni</a>
+<form method="post" th:action="@{/admin/resources/{id}/{action}(id=${resource.id},action=${resource.active ? 'deactivate' : 'activate'})}">
+<button type="submit" class="secondary" th:text="${resource.active ? 'Deaktiviraj' : 'Aktiviraj'}"></button></form>
+</td></tr><tr th:if="${resources.empty}"><td colspan="4">Nema rezultata.</td></tr></tbody></table></div>
+<nav class="pagination">
+<a th:if="${resources.hasPrevious()}" th:href="${admin} ? @{/admin/resources(q=${q},active=${active},page=${resources.number - 1})} : @{/resources(q=${q},page=${resources.number - 1})}">Prethodna</a>
+<span th:text="|${resources.number + 1} / ${resources.totalPages == 0 ? 1 : resources.totalPages}|"></span>
+<a th:if="${resources.hasNext()}" th:href="${admin} ? @{/admin/resources(q=${q},active=${active},page=${resources.number + 1})} : @{/resources(q=${q},page=${resources.number + 1})}">Sledeća</a>
+</nav></main></body></html>

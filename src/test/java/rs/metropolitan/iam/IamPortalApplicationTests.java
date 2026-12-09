@@ -5,7 +5,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 
 @org.springframework.test.context.ActiveProfiles("test")
 @SpringBootTest
-class IamPortalApplicationTests {
+class IamPortalApplicationTests extends rs.metropolitan.iam.IsolatedPostgresTest {
     @Test
     void contextLoads() {
     }

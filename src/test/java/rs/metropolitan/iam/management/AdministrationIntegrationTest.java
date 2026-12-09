@@ -36,7 +36,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @ActiveProfiles("test")
 @AutoConfigureMockMvc(print = MockMvcPrint.NONE)
-class AdministrationIntegrationTest {
+class AdministrationIntegrationTest extends rs.metropolitan.iam.IsolatedPostgresTest {
     @Autowired UserService service;
     @Autowired UserRepository users;
     @Autowired RoleRepository roles;
@@ -46,6 +46,9 @@ class AdministrationIntegrationTest {
     @Autowired TransactionTemplate tx;
     @Autowired MockMvc mvc;
     @MockitoSpyBean AuditService audit;
+    @Autowired rs.metropolitan.iam.resource.service.ResourceService resourceService;
+    @Autowired rs.metropolitan.iam.resource.repository.ITResourceRepository resources;
+    @Autowired rs.metropolitan.iam.access.repository.AccessRequestRepository requests;
     Map<RoleName, Long> roleIds;
     Long adminId;
     Long secondAdminId;
@@ -286,5 +289,123 @@ class AdministrationIntegrationTest {
             .andExpect(redirectedUrl("/admin/users"));
         assertEquals(hash, jdbc.queryForObject("select password_hash from users where id=?", String.class, id));
         assertEquals("ACTIVE", jdbc.queryForObject("select status from users where id=?", String.class, id));
+    }
+
+    private rs.metropolitan.iam.resource.dto.ResourceForm resourceForm(String code) {
+        var form = new rs.metropolitan.iam.resource.dto.ResourceForm();
+        form.setCode(code); form.setName("Synthetic " + code); form.setDescription("Synthetic catalog entry");
+        return form;
+    }
+
+    @Test
+    void resourceChangesAreAuditedAndPreserveHistoricalRequests() {
+        Long id = resourceService.create(resourceForm("history"));
+        tx.executeWithoutResult(status -> requests.save(new rs.metropolitan.iam.access.model.AccessRequest(
+            users.findById(employeeId).orElseThrow(), resources.findById(id).orElseThrow(), "Synthetic reason")));
+        var changed = resourceForm("history"); changed.setName("Updated resource");
+        resourceService.update(id, changed);
+        resourceService.setActive(id, false);
+        assertEquals(1, resourceService.searchAdmin("", false, 0).getTotalElements());
+        assertEquals(1, jdbc.queryForObject("select count(*) from access_requests where resource_id=?", Integer.class, id));
+        login("employee-fixture");
+        assertTrue(resourceService.active("", 0).isEmpty());
+        login("admin-fixture");
+        resourceService.setActive(id, true);
+        assertEquals("Updated resource", resourceService.active("HISTORY", 0).getContent().getFirst().name());
+        assertTrue(jdbc.queryForList("select action from audit_logs where subject_type='RESOURCE'", String.class)
+            .containsAll(List.of("RESOURCE_CREATED", "RESOURCE_UPDATED", "RESOURCE_DEACTIVATED", "RESOURCE_ACTIVATED")));
+    }
+
+    @Test
+    void resourceServiceValidatesFieldsUniquenessAndPhysicalDeletion() {
+        Long id = resourceService.create(resourceForm("unique"));
+        assertThrows(BusinessException.class, () -> resourceService.create(resourceForm("UNIQUE")));
+        var invalid = resourceForm("other"); invalid.setName(" ");
+        assertThrows(BusinessException.class, () -> resourceService.create(invalid));
+        assertThrows(IllegalStateException.class, () -> tx.executeWithoutResult(status -> {
+            var entityManager = org.springframework.orm.jpa.EntityManagerFactoryUtils.getTransactionalEntityManager(
+                jdbcEntityManagerFactory());
+            entityManager.remove(resources.findById(id).orElseThrow());
+        }));
+    }
+
+    @Autowired jakarta.persistence.EntityManagerFactory entityManagerFactory;
+    private jakarta.persistence.EntityManagerFactory jdbcEntityManagerFactory() { return entityManagerFactory; }
+
+    @Test
+    void resourceAuditFailureRollsBackChange() {
+        Long id = resourceService.create(resourceForm("rollback"));
+        AuditService target = org.springframework.test.util.AopTestUtils.getUltimateTargetObject(audit);
+        doThrow(new IllegalStateException("Synthetic audit failure")).when(target)
+            .record(any(User.class), eq(AuditAction.RESOURCE_UPDATED), eq(AuditSubjectType.RESOURCE), eq(id));
+        var changed = resourceForm("rollback"); changed.setName("Must not persist");
+        assertThrows(IllegalStateException.class, () -> resourceService.update(id, changed));
+        assertEquals("Synthetic rollback", jdbc.queryForObject("select name from resources where id=?", String.class, id));
+        assertEquals(0, jdbc.queryForObject("select count(*) from audit_logs where action='RESOURCE_UPDATED'", Integer.class));
+    }
+
+    @Test
+    void allNonAdminRolesCanReadActiveCatalogButCannotModify() throws Exception {
+        Long id = resourceService.create(resourceForm("visible"));
+        for (RoleName role : new RoleName[]{RoleName.EMPLOYEE, RoleName.MANAGER, RoleName.IT_SECURITY, RoleName.AUDITOR}) {
+            String name = "role-" + role.name().toLowerCase(Locale.ROOT);
+            tx.executeWithoutResult(status -> seed(name, role));
+            login(name);
+            assertEquals(1, resourceService.active("", 0).getTotalElements());
+            assertThrows(AccessDeniedException.class, () -> resourceService.create(resourceForm("forbidden")));
+            assertThrows(AccessDeniedException.class, () -> resourceService.update(id, resourceForm("forbidden")));
+            assertThrows(AccessDeniedException.class, () -> resourceService.setActive(id, false));
+            assertThrows(AccessDeniedException.class, () -> resourceService.searchAdmin("", null, 0));
+            assertThrows(AccessDeniedException.class, () -> service.search("", null, null, 0));
+            mvc.perform(get("/resources").with(authentication(auth(name)))).andExpect(status().isOk());
+            mvc.perform(post("/admin/resources/" + id + "/deactivate").with(authentication(auth(name))).with(csrf()))
+                .andExpect(status().isForbidden());
+        }
+    }
+
+    @Test
+    void inactiveSessionCannotUseCatalog() throws Exception {
+        Authentication old = auth("employee-fixture");
+        service.setActive(employeeId, false);
+        SecurityContextHolder.getContext().setAuthentication(old);
+        assertThrows(AccessDeniedException.class, () -> resourceService.active("", 0));
+        mvc.perform(get("/resources").with(authentication(old))).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void resourcePagesValidationCsrfAndUpdatesWork() throws Exception {
+        Authentication actor = auth("admin-fixture");
+        mvc.perform(get("/admin/resources/new").with(authentication(actor))).andExpect(status().isOk());
+        mvc.perform(post("/admin/resources").with(authentication(actor)).with(csrf())
+                .param("code", "").param("name", ""))
+            .andExpect(status().isOk()).andExpect(model().attributeHasErrors("form"));
+        mvc.perform(post("/admin/resources").with(authentication(actor)).with(csrf())
+                .param("code", "web-resource").param("name", "Web resource").param("description", "Synthetic"))
+            .andExpect(redirectedUrl("/admin/resources"));
+        Long id = jdbc.queryForObject("select id from resources where code='WEB-RESOURCE'", Long.class);
+        mvc.perform(get("/admin/resources").with(authentication(actor))).andExpect(status().isOk());
+        mvc.perform(get("/admin/resources/" + id + "/edit").with(authentication(actor))).andExpect(status().isOk());
+        mvc.perform(post("/admin/resources/" + id).with(authentication(actor)).with(csrf())
+                .param("code", "web-resource").param("name", "Updated").param("active", "false"))
+            .andExpect(redirectedUrl("/admin/resources"));
+        assertTrue(jdbc.queryForObject("select active from resources where id=?", Boolean.class, id));
+        mvc.perform(post("/admin/resources/" + id + "/deactivate").with(authentication(actor)))
+            .andExpect(status().isForbidden());
+        mvc.perform(post("/admin/resources/" + id + "/deactivate").with(authentication(actor)).with(csrf()))
+            .andExpect(redirectedUrl("/admin/resources"));
+        mvc.perform(get("/resources").param("active", "false").with(authentication(auth("employee-fixture"))))
+            .andExpect(status().isOk()).andExpect(content().string(not(containsString("WEB-RESOURCE"))));
+        mvc.perform(delete("/admin/resources/" + id).with(authentication(actor)).with(csrf()))
+            .andExpect(status().isMethodNotAllowed());
+    }
+
+    @Test
+    void dashboardShowsOnlyRoleAppropriateNavigation() throws Exception {
+        mvc.perform(get("/dashboard").with(authentication(auth("admin-fixture"))))
+            .andExpect(status().isOk()).andExpect(content().string(containsString("/admin/users")))
+            .andExpect(content().string(containsString("/admin/resources")));
+        mvc.perform(get("/dashboard").with(authentication(auth("employee-fixture"))))
+            .andExpect(status().isOk()).andExpect(content().string(containsString("/resources")))
+            .andExpect(content().string(not(containsString("/admin/users"))));
     }
 }

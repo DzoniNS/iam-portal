@@ -49,7 +49,8 @@ Više uloga kombinuje dozvole: MANAGER + AUDITOR može pregledati sve i pristupi
 rutama za odlučivanje, ali ne dobija IAM_ADMIN privilegije.
 IAM_ADMIN bez MANAGER uloge ne dobija pravo odlučivanja.
 
-Poslovne HTTP rute su rezervisane pravilima, ali njihovi kontroleri još ne postoje.
+Workflow HTTP rute zahteva su rezervisane pravilima, ali njihovi kontroleri još ne postoje.
+Administracija korisnika/resursa i aktivni katalog /resources sada imaju kontrolere i servise.
 Dozvoljen zahtev zato trenutno može dobiti 404. U RBAC testovima postoje
 isključivo test-kontroleri koji vraćaju 200, kako 404 ne bi prikrio grešku u autorizaciji.
 U aplikacionom JAR-u ti test-kontroleri ne postoje.
@@ -66,7 +67,8 @@ U aplikacionom JAR-u ti test-kontroleri ne postoje.
 Anotacije su testirane na Spring-managed test-beanovima.
 Zaštita se primenjuje na pozive kroz Spring proxy; ne na self-invocation.
 
-Ove anotacije kontrolišu samo uloge. Pri izradi poslovnih servisa obavezno dodati:
+Ove anotacije kontrolišu samo uloge. Novi administrativni servisi dodatno proveravaju aktuelnog korisnika iz baze.
+Pri izradi workflow servisa obavezno dodati:
 
 * Proveru da zahtev pripada prijavljenom korisniku za sopstveni pregled.
 * Proveru da je podnosilac direktno podređen prijavljenom rukovodiocu.
@@ -132,12 +134,12 @@ a IAM_DEMO_PASSWORD ukloniti iz okruženja. Sačuvani demo nalozi i hash-evi ost
 
 [source,powershell]
 ----
-.\mvnw.cmd clean verify
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/test.ps1
 ----
 
-Integracioni testovi koriste profil test, postojeću PostgreSQL konekciju i
+Integracioni testovi koriste profil test, izolovanu PostgreSQL konekciju 127.0.0.1:55432/iam_test i
 sintetičke naloge sa slučajnim imenima na example.test domenu. Podaci se vraćaju
-rollback-om. Sekvence identiteta mogu napredovati iako su redovi vraćeni.
+rollback-om ili kontrolisanim čišćenjem isključivo izolovane baze. Sekvence identiteta mogu napredovati iako su redovi vraćeni.
 Testovi ne uključuju demonstracioni inicijalizator.
 DemoDataInitializerTest koristi mock repozitorijume i ne pristupa bazi.
 Testni BCrypt faktor 4 koristi se samo u tim unit testovima; aplikacija koristi 12.

@@ -23,6 +23,7 @@ public class SecurityConfig {
                 .dispatcherTypeMatchers(DispatcherType.ERROR, DispatcherType.FORWARD).permitAll()
                 .requestMatchers(HttpMethod.GET, "/login", "/access-denied", "/css/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/", "/dashboard").authenticated()
+                .requestMatchers(HttpMethod.GET, "/resources").authenticated()
                 .requestMatchers(HttpMethod.GET, "/requests/mine", "/requests/mine/**").authenticated()
                 .requestMatchers(HttpMethod.POST, "/requests").authenticated()
                 .requestMatchers(HttpMethod.GET, "/manager/requests", "/manager/requests/**").hasRole("MANAGER")
