@@ -12,7 +12,36 @@ import rs.metropolitan.iam.security.authorization.CanAdminister;
 @Transactional(propagation = Propagation.MANDATORY)
 public class AuditService {
     private final AuditLogRepository logs;
-    public AuditService(AuditLogRepository logs) { this.logs = logs; }
+    private final rs.metropolitan.iam.security.CurrentUser current;
+    public AuditService(AuditLogRepository logs, rs.metropolitan.iam.security.CurrentUser current) {
+        this.logs = logs; this.current = current;
+    }
+
+    @rs.metropolitan.iam.security.authorization.CanReadAll
+    @Transactional(readOnly = true, propagation = Propagation.REQUIRED)
+    public org.springframework.data.domain.Page<rs.metropolitan.iam.audit.dto.AuditView> search(
+            rs.metropolitan.iam.audit.dto.AuditFilter filter) {
+        current.reader();
+        if (filter == null) throw new rs.metropolitan.iam.common.BusinessException("Filter je obavezan.");
+        var from = filter.from() == null ? java.time.Instant.parse("1900-01-01T00:00:00Z")
+            : filter.from().atStartOfDay(java.time.ZoneOffset.UTC).toInstant();
+        var until = filter.to() == null ? java.time.Instant.parse("9999-01-01T00:00:00Z")
+            : filter.to().plusDays(1).atStartOfDay(java.time.ZoneOffset.UTC).toInstant();
+        return logs.search(filter.q(), filter.action(), filter.subjectType(), filter.subjectId(), from, until,
+            org.springframework.data.domain.PageRequest.of(filter.page(), 20,
+                org.springframework.data.domain.Sort.by(org.springframework.data.domain.Sort.Direction.DESC, "occurredAt", "id")))
+            .map(rs.metropolitan.iam.audit.dto.AuditView::from);
+    }
+
+    @rs.metropolitan.iam.security.authorization.CanReadAll
+    @Transactional(readOnly = true, propagation = Propagation.REQUIRED)
+    public java.util.List<rs.metropolitan.iam.audit.dto.AuditView> latest() {
+        current.reader();
+        return logs.search("", null, null, null, java.time.Instant.parse("1900-01-01T00:00:00Z"),
+            java.time.Instant.parse("9999-01-01T00:00:00Z"), org.springframework.data.domain.PageRequest.of(0, 10,
+                org.springframework.data.domain.Sort.by(org.springframework.data.domain.Sort.Direction.DESC, "occurredAt", "id")))
+            .map(rs.metropolitan.iam.audit.dto.AuditView::from).getContent();
+    }
 
     @CanAdminister
     public void record(User actor, AuditAction action, AuditSubjectType subjectType, Long subjectId) {

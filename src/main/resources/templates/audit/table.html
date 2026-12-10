@@ -1,0 +1,9 @@
+<!DOCTYPE html>
+<html lang="sr-Latn" xmlns:th="http://www.thymeleaf.org"><body>
+<div th:fragment="table(entries)" class="table-scroll">
+<table><thead><tr><th>Vreme (UTC)</th><th>Izvršilac</th><th>Aktivnost</th><th>Tip predmeta</th><th>Identifikator</th><th>Detalji</th></tr></thead>
+<tbody><tr th:each="a : ${entries}"><td th:text="${a.occurredAt}"></td><td th:text="${a.actor}"></td>
+<td th:text="#{${'audit.' + a.action}}"></td><td th:text="#{${'subject.' + a.subjectType}}"></td><td th:text="${a.subjectId}"></td>
+<td><span th:if="${a.detailRole != null}" th:text="#{${'role.' + a.detailRole}}"></span><span th:unless="${a.detailRole != null}">—</span></td>
+</tr></tbody></table><p th:if="${#lists.isEmpty(entries)}">Nema aktivnosti za prikaz.</p></div>
+</body></html>

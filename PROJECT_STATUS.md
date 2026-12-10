@@ -128,3 +128,9 @@ Detaljna uputstva, odbijanje, povlačenje, promenljive okruženja i migracije: d
 - Sledeća faza: pregled audit istorije, statistika i dopuna dokumentacije za odbranu.
 
 Ažurirati ovaj dokument nakon svake završene razvojne faze.
+
+## Audit i statistika — etapa 1
+Audit istorija je implementirana na /audit, sa serverskom paginacijom, filterima,
+sortiranjem i proverom trenutnih ovlašćenja. Detalji izlaze samo kroz bezbedan DTO.
+Izolovani clean verify: 133 uspešna testa, sedam tabela. Dokumentacija: docs/reporting.adoc.
+Grana: feature/audit-statistics. Statistika i novi Dashboard slede u drugoj etapi.

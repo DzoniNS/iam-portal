@@ -1,0 +1,34 @@
+= Audit istorija i izveštaji
+
+== Audit istorija
+GET /audit je dostupan samo aktivnim IAM_ADMIN, IT_SECURITY i AUDITOR korisnicima.
+AuditService proverava i trenutnu ulogu/status iz baze, uz metodsku zaštitu.
+Ne postoje kontroleri za izmenu/brisanje; HTTP mutacije nad /audit su zabranjene.
+AuditLog je nepromenljiv JPA entitet, a repozitorijum ne izlaže brisanje.
+
+Pretraga q (do 200 znakova) obuhvata korisničko ime i ime izvršioca ili broj predmeta.
+Filteri su action, subjectType, pozitivan subjectId, from i to (ISO datumi).
+Datumi su uključivi UTC dani; SQL/JPQL koristi interval [početak, dan nakon kraja).
+Neispravan period ili stranica van 0–100000 vraća grešku 400. Veličina stranice je 20.
+Rezultati se sortiraju po occurredAt DESC, id DESC, uz serverski LIMIT/OFFSET i COUNT.
+EntityGraph učitava izvršioca zajedno sa ograničenim skupom audit redova.
+
+DTO nikada ne prenosi proizvoljan sadržaj details. Prikazuje se samo tačna vrednost
+role=ENUM za ROLE_ASSIGNED/ROLE_REMOVED, prevedena u naziv uloge. Nepoznati detalji
+nisu prikazani; tajne ubačene izvan aplikacije ne izlaze preko tog polja u prikaz.
+Izvršilac i predmet prikazuju se kao korisničko ime, tip i ID; predmet se ne učitava
+niti zahteva da još bude dostupan. Ne postoje unos, izmena ili brisanje kroz prikaz.
+
+== Pokrivenost poslovnih operacija
+UserService beleži kreiranje/izmenu, aktivaciju/deaktivaciju, promenu uloga i
+rukovodioca i administratorski reset lozinke. ResourceService beleži kreiranje,
+izmenu i promenu statusa. RequestService beleži podnošenje, odobrenje, odbijanje,
+povlačenje (REQUEST_REVOKED) i realizaciju (ACCESS_GRANTED, predmet je zahtev).
+Svi ti upisi ostaju u istoj transakciji sa poslovnom promenom. Operacije bez promene
+statusa ne proizvode lažan zapis. Demo inicijalizacija nije radnja prijavljenog
+korisnika i nije deo ovog audita. Prijava/odjava i neuspešni pokušaji nisu poslovni
+audit događaji u ovoj fazi.
+
+Postojeći indeksi idx_audit_occurred, idx_audit_actor i idx_audit_subject podržavaju
+vremenski pregled i veze. Pretraga podniske sa %tekst% nema B-tree ubrzanje;
+za obim studentskog projekta ne uvodimo trigram ekstenziju ni dodatne biblioteke.

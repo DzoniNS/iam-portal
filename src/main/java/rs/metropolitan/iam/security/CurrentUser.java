@@ -30,4 +30,18 @@ public class CurrentUser {
         }
         return user;
     }
+
+    public boolean has(User user, RoleName role) {
+        return user.getRoles().stream().anyMatch(r -> r.getName() == role);
+    }
+
+    public boolean canReadAll(User user) {
+        return has(user, RoleName.IAM_ADMIN) || has(user, RoleName.IT_SECURITY) || has(user, RoleName.AUDITOR);
+    }
+
+    public User reader() {
+        User user = active();
+        if (!canReadAll(user)) throw new AccessDeniedException("Nemate pravo pregleda globalnih podataka.");
+        return user;
+    }
 }
