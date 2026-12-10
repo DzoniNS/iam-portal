@@ -68,7 +68,7 @@ public class DemoDataInitializer implements ApplicationRunner {
                 Character.toUpperCase(username.charAt(0)) + username.substring(1) + " (demo)");
             user.changePasswordHash(encoder.encode(password));
             user.addRole(role);
-            if (username.equals("nikola")) user.assignManager(existing.get("bojan"));
+            if (username.equals("nikola") || username.equals("stefan")) user.assignManager(existing.get("bojan"));
             existing.put(username, users.save(user));
         });
     }

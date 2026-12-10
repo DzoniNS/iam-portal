@@ -33,7 +33,10 @@ CSRF zaštita nije isključena. Podrazumevana zaštita od session fixation ostaj
 |GET |/login, /css/**, /access-denied |Javno; poslednja ruta vraća 403
 |GET |/, /dashboard |Prijavljen korisnik
 |GET |/requests/mine, /requests/mine/** |Prijavljen korisnik
+|GET |/requests/new, /requests/{id} |Aktivan korisnik; detalji uz servisnu proveru vlasništva/uloge
 |POST |/requests |Prijavljen korisnik
+|POST |/requests/{id}/revoke |Aktivan podnosilac, pre realizacije
+|GET |/admin/requests, /admin/grants |IAM_ADMIN
 |GET |/manager/requests, /manager/requests/** |MANAGER
 |POST |/requests/{id}/approve, /requests/{id}/reject |MANAGER ili IT_SECURITY
 |POST |/requests/{id}/complete |IAM_ADMIN
@@ -92,7 +95,7 @@ Podrazumevano je isključena. Ne koristiti je nad stvarnim ili produkcionim poda
 |milan |AUDITOR
 |===
 
-Bojan je Nikolin rukovodilac. Stefan nema automatski dodeljenog rukovodioca.
+U novoj inicijalizaciji Bojan je rukovodilac Nikoli i Stefanu. Postojeći odnosi se ne menjaju; Stefanovog rukovodioca podesiti kroz /admin/users ako je nalog ranije kreiran.
 Fiktivne e-mail adrese koriste domen demo.example.test.
 
 Pre pokretanja, lokalno postaviti environment promenljive:

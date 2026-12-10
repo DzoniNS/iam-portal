@@ -93,6 +93,40 @@ public class RequestService {
         return search(null, null, q, status, page);
     }
 
+    @CanAdminister
+    public Page<RequestView> pending(String q, int page) {
+        current.admin();
+        return search(null, null, q, RequestStatus.APPROVED, page);
+    }
+
+    @CanAdminister
+    public Page<GrantView> grants(String q, int page) {
+        current.admin();
+        return grants.search(InputValidation.search(q),
+            PageRequest.of(Math.max(0, page), 20, Sort.by(Sort.Direction.DESC, "grantedAt", "id")))
+            .map(g -> new GrantView(g.getId(), g.getRequest().getId(), g.getRequest().getRequester().getUsername(),
+                g.getRequest().getResource().getName(), g.getGrantedBy().getUsername(), g.getGrantedAt()));
+    }
+
+    @CanAdminister
+    @Transactional
+    public void complete(Long id) {
+        lock();
+        User actor = current.admin();
+        AccessRequest request = find(id);
+        if (request.getStatus() != RequestStatus.APPROVED) {
+            throw new BusinessException("Samo odobren zahtev može biti realizovan.");
+        }
+        if (request.getRequester().getStatus() != AccountStatus.ACTIVE || !request.getResource().isActive()) {
+            throw new BusinessException("Korisnik i resurs moraju biti aktivni za realizaciju.");
+        }
+        if (grants.existsByRequestRequesterIdAndRequestResourceId(request.getRequester().getId(), request.getResource().getId())) {
+            throw new BusinessException("Pristup ovom resursu je već evidentiran.");
+        }
+        grants.save(new AccessGrant(request, actor));
+        audit.request(actor, AuditAction.ACCESS_GRANTED, id);
+    }
+
     @CanDecideRequests
     @Transactional
     public void decide(Long id, boolean approved, String note) {
@@ -145,11 +179,15 @@ public class RequestService {
 
     private RequestView view(AccessRequest r) {
         User actor = current.active();
+        var grant = r.getStatus() == RequestStatus.COMPLETED ? grants.findByRequestId(r.getId()).orElse(null) : null;
         return new RequestView(r.getId(), r.getRequester().getUsername(), r.getResource().getName(),
             r.getJustification(), r.getStatus(), r.getSubmittedAt(),
             r.getDecidedBy() == null ? null : r.getDecidedBy().getUsername(), r.getDecidedAt(),
             r.getDecisionNote(), r.getRevokedAt(), r.getStatus() == RequestStatus.SUBMITTED && decisionAllowed(actor, r),
-            same(actor, r.getRequester()) && (r.getStatus() == RequestStatus.SUBMITTED || r.getStatus() == RequestStatus.APPROVED));
+            same(actor, r.getRequester()) && (r.getStatus() == RequestStatus.SUBMITTED || r.getStatus() == RequestStatus.APPROVED),
+            has(actor, RoleName.IAM_ADMIN) && r.getStatus() == RequestStatus.APPROVED
+                && r.getRequester().getStatus() == AccountStatus.ACTIVE && r.getResource().isActive(),
+            grant == null ? null : grant.getGrantedBy().getUsername(), grant == null ? null : grant.getGrantedAt());
     }
 
     // Same lock order as administrative mutations: user state first, then resources.

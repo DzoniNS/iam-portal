@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="sr-Latn" xmlns:th="http://www.thymeleaf.org">
-<head><meta charset="UTF-8"><title>Novi zahtev | IAM Portal</title><link rel="stylesheet" th:href="@{/css/portal.css}"></head>
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Novi zahtev | IAM Portal</title><link rel="stylesheet" th:href="@{/css/portal.css}"></head>
 <body><main class="card"><a th:href="@{/dashboard}">Početna stranica</a> · <a th:href="@{/requests/mine}">Moji zahtevi</a>
 <h1>Novi zahtev za pristup</h1>
 <form method="post" th:action="@{/requests}" th:object="${form}">

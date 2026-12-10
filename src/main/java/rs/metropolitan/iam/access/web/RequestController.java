@@ -73,6 +73,23 @@ public class RequestController {
         service.decide(id, true, note); return "redirect:/requests/" + id;
     }
 
+    @GetMapping("/admin/requests")
+    String pending(@RequestParam(defaultValue = "") String q, @RequestParam(defaultValue = "0") int page, Model model) {
+        model.addAttribute("requests", service.pending(q, page));
+        filters(model, "Zahtevi za realizaciju", q, RequestStatus.APPROVED, "/admin/requests");
+        model.addAttribute("statuses", new RequestStatus[]{RequestStatus.APPROVED});
+        return "requests/list";
+    }
+
+    @GetMapping("/admin/grants")
+    String grants(@RequestParam(defaultValue = "") String q, @RequestParam(defaultValue = "0") int page, Model model) {
+        model.addAttribute("grants", service.grants(q, page)); model.addAttribute("q", q);
+        return "requests/grants";
+    }
+
+    @PostMapping("/requests/{id}/complete")
+    String complete(@PathVariable Long id) { service.complete(id); return "redirect:/requests/" + id; }
+
     @PostMapping("/requests/{id}/reject")
     String reject(@PathVariable Long id, @RequestParam(defaultValue = "") String note) {
         service.decide(id, false, note); return "redirect:/requests/" + id;

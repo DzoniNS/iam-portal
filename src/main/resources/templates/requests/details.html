@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="sr-Latn" xmlns:th="http://www.thymeleaf.org">
-<head><meta charset="UTF-8"><title>Detalji zahteva | IAM Portal</title><link rel="stylesheet" th:href="@{/css/portal.css}"></head>
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Detalji zahteva | IAM Portal</title><link rel="stylesheet" th:href="@{/css/portal.css}"></head>
 <body><main class="card"><a th:href="@{/dashboard}">Početna stranica</a> · <a th:href="@{/requests/mine}">Moji zahtevi</a>
 <h1>Zahtev <span th:text="${request.id}"></span></h1><dl>
 <dt>Podnosilac</dt><dd th:text="${request.requester}"></dd><dt>IT resurs</dt><dd th:text="${request.resource}"></dd>
@@ -8,7 +8,12 @@
 <dt>Podnet (UTC)</dt><dd th:text="${request.submittedAt}"></dd><dt>Donosilac odluke</dt><dd th:text="${request.decidedBy}"></dd>
 <dt>Vreme odluke (UTC)</dt><dd th:text="${request.decidedAt}"></dd>
 <dt>Obrazloženje odluke</dt><dd th:text="${request.decisionNote}"></dd>
-<dt>Povučen (UTC)</dt><dd th:text="${request.revokedAt}"></dd></dl>
+<dt>Povučen (UTC)</dt><dd th:text="${request.revokedAt}"></dd>
+<dt>Realizovao</dt><dd th:text="${request.grantedBy}"></dd>
+<dt>Realizovano (UTC)</dt><dd th:text="${request.grantedAt}"></dd></dl>
+<form th:if="${request.canComplete}" method="post" th:action="@{/requests/{id}/complete(id=${request.id})}">
+<p>Realizacija evidentira simulirani pristup, bez povezivanja sa spoljnim sistemima.</p>
+<button type="submit">Realizuj pristup</button></form>
 <div th:if="${request.canDecide}">
 <form method="post" th:action="@{/requests/{id}/approve(id=${request.id})}">
 <label for="approvalNote">Napomena uz odobrenje (opciono)</label><textarea id="approvalNote" name="note" maxlength="2000"></textarea>

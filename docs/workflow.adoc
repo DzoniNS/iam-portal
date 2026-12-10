@@ -44,3 +44,55 @@ CHECK ograničenja za REVOKED i REQUEST_REVOKED. Broj tabela ostaje sedam.
 Stare odluke ostaju netaknute i mogu imati praznu napomenu; novi servis je upisuje.
 Migraciju primeniti pre pokretanja nove verzije; ddl-auto=update ne zamenjuje
 pouzdano postojeća CHECK ograničenja. Ne pokretati schema.sql nad postojećom bazom.
+== Realizacija i pregled prava
+IAM_ADMIN na `GET /admin/requests` vidi samo APPROVED zahteve, a na
+`GET /admin/grants` paginiranu evidenciju dodeljenih prava sa pretragom.
+`POST /requests/{id}/complete` proverava status APPROVED, aktivnog podnosioca,
+aktivan resurs i odsustvo ranijeg pristupa istom paru korisnik–resurs.
+AccessGrant upisuje administratora i vreme, a zahtev prelazi u COMPLETED.
+Audit ACCESS_GRANTED referencira zahtev, preko kog se jednoznačno nalazi grant.
+Grant, status i audit čuvaju se atomarno. UNIQUE(request_id), @Version i zajednička
+transakcijska zaključavanja štite od višestruke realizacije kroz aplikaciju.
+Administrator sme realizovati sopstveni zahtev ako ga je prethodno odobrila druga
+ovlašćena osoba; zabrana sopstvenih odluka i dalje važi.
+Realizacija je isključivo simulacija, bez spoljnih integracija.
+
+== Ručna demonstracija
+. Postaviti IAM_DB_PASSWORD u okruženju. Migracija 003 je primenjena u lokalnoj
+  iam_db tokom ove faze. Za drugu postojeću bazu primeniti je pre pokretanja.
+. Za opcione demo resurse postaviti SPRING_PROFILES_ACTIVE=dev i IAM_DEMO_ENABLED=true.
+  IAM_DEMO_PASSWORD potreban je samo za nove demo naloge; ne menja postojeće lozinke.
+  Pokrenuti ` .\mvnw.cmd spring-boot:run ` iz korena projekta. Pre toga zaustaviti
+  stariju instancu ako koristi port 8080. Inicijalizacija dodaje nedostajuće resurse.
+. Prijaviti se kao nikola na http://localhost:8080/login. Na /admin/users pronaći
+  stefana, otvoriti Izmeni, izabrati bojana u polju Rukovodilac i sačuvati.
+  Za ranije kreiranog Stefana odnos se namerno ne menja automatski.
+  Proveriti da je Bojan aktivan i da ima ulogu rukovodioca.
+. Kao stefan otvoriti /resources, izabrati Zatraži pristup, uneti obrazloženje i
+  podneti zahtev. Na /requests/mine proveriti status Podnet.
+. Kao bojan otvoriti /manager/requests, detalje zahteva i Odobri zahtev.
+  Alternativno filip može odlučiti preko /requests/all. Samoodobravanje je zabranjeno.
+. Kao nikola otvoriti /admin/requests, detalje i Realizuj pristup. Proveriti
+  /admin/grants i status Realizovan. Ponovna realizacija ili novi zahtev za isti
+  već dodeljen pristup mora biti odbijen.
+. Za demonstraciju odbijanja koristiti drugi resurs: Bojan ili Filip unose obavezno
+  obrazloženje. Stefan zatim može ponovo podneti zahtev. Povlačenje proveriti na
+  podnetom ili odobrenom zahtevu pre realizacije.
+. Kao milan proveriti /requests/all i detalje; nema radnji odlučivanja ili realizacije.
+
+== Testovi i ograničenja
+Izolovani `scripts/test.ps1` izvršava clean verify na 127.0.0.1:55432/iam_test.
+Provereni su podnošenje, validacija, uloge, vlasništvo, podređenost, povlačenje,
+realizacija, audit, povratak transakcija, paralelni dupli zahtevi/odluke/realizacije,
+sukobi povlačenja i realizacije, CSRF, stvarni HTML prikazi i ponovljiva migracija.
+Test migracije ponovo kreira testni skup JDBC konekcija posle promene šeme.
+Dokumentovana schema.sql proverena je u privremenoj šemi izolovane baze.
+
+Nema ukidanja već dodeljenih prava, dvostepenog odobravanja, kompletnog prikaza
+audita ili statistike. Odluka rukovodioca ili IT bezbednosti je pojedinačna odluka,
+ne dve uzastopne faze. Vremena su jasno označena kao UTC.
+Promena rukovodioca menja ko vidi i odlučuje o postojećem podnetom zahtevu.
+Već doneta odluka ostaje istorijska činjenica; promena rukovodioca je ne poništava.
+Sesije se ne gase globalno; servis proverava trenutni aktivni status i uloge.
+Za dobijanje tek dodeljene uloge može biti potrebna nova prijava zbog HTTP provere
+uloga iz sesije. Evidencija pristupa ne briše se deaktivacijom korisnika/resursa.

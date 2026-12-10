@@ -20,6 +20,8 @@
         <p th:if="${roles.contains('IAM_ADMIN') or roles.contains('IT_SECURITY') or roles.contains('AUDITOR')}">
             <a th:href="@{/requests/all}">Svi zahtevi</a></p>
         <div th:if="${roles.contains('IAM_ADMIN')}">
+            <p><a th:href="@{/admin/requests}">Zahtevi za realizaciju</a></p>
+            <p><a th:href="@{/admin/grants}">Dodeljena pristupna prava</a></p>
             <p><a th:href="@{/admin/users}">Upravljanje korisnicima</a></p>
             <p><a th:href="@{/admin/resources}">Upravljanje resursima</a></p>
         </div>

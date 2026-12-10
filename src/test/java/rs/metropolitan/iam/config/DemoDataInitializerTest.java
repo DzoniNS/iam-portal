@@ -63,6 +63,7 @@ class DemoDataInitializerTest {
             assertNotEquals(password, account.getPasswordHash());
         });
         assertSame(accounts.get("bojan"), accounts.get("nikola").getManager());
+        assertSame(accounts.get("bojan"), accounts.get("stefan").getManager());
         assertEquals(5, accounts.values().stream().map(User::getPasswordHash).distinct().count());
     }
 
@@ -71,11 +72,13 @@ class DemoDataInitializerTest {
         initialize();
         String hash = accounts.get("nikola").getPasswordHash();
         accounts.get("milan").deactivate();
+        accounts.get("stefan").assignManager(null);
         environment.setProperty("IAM_DEMO_PASSWORD", UUID.randomUUID().toString());
         initialize();
         assertEquals(5, accounts.size());
         assertEquals(hash, accounts.get("nikola").getPasswordHash());
         assertEquals(AccountStatus.INACTIVE, accounts.get("milan").getStatus());
+        assertNull(accounts.get("stefan").getManager());
         verify(users, times(5)).save(any(User.class));
     }
 

@@ -42,6 +42,7 @@ class WorkflowIntegrationTest extends rs.metropolitan.iam.IsolatedPostgresTest {
     @Autowired UserRepository users;
     @Autowired RoleRepository roles;
     @Autowired ITResourceRepository resources;
+    @Autowired rs.metropolitan.iam.access.repository.AccessRequestRepository requests;
     @Autowired DatabaseUserDetailsService details;
     @Autowired JdbcTemplate jdbc;
     @Autowired TransactionTemplate tx;
@@ -87,6 +88,181 @@ class WorkflowIntegrationTest extends rs.metropolitan.iam.IsolatedPostgresTest {
         var f = new RequestForm(); f.setResourceId(resourceId); f.setJustification("Pristup za fakultetsku demonstraciju."); return f;
     }
     int count(String table) { return jdbc.queryForObject("select count(*) from " + table, Integer.class); }
+
+    Long approved() {
+        login("employee"); Long id = service.submit(form());
+        login("manager"); service.decide(id, true, "Odobreno za demonstraciju.");
+        login("admin"); return id;
+    }
+
+    @Test void fulfillmentRecordsGrantActorTimeAndAudit() {
+        Long id = approved();
+        assertEquals(1, service.pending("Probni", 0).getTotalElements());
+        service.complete(id);
+        assertEquals(RequestStatus.COMPLETED, service.get(id).status());
+        assertEquals("admin", service.get(id).grantedBy()); assertNotNull(service.get(id).grantedAt());
+        assertEquals(id, service.grants("employee", 0).getContent().getFirst().requestId());
+        assertTrue(service.pending("", 0).isEmpty());
+        assertThrows(BusinessException.class, () -> service.complete(id));
+        assertEquals(1, count("access_grants"));
+        assertEquals(1, jdbc.queryForObject("select count(*) from audit_logs where action='ACCESS_GRANTED' and subject_id=?", Integer.class, id));
+        login("employee");
+        assertThrows(BusinessException.class, () -> service.submit(form()));
+        assertThrows(BusinessException.class, () -> service.revoke(id));
+    }
+    @Test void submittedRejectedAndRevokedRequestsCannotBeCompleted() {
+        Long id = service.submit(form()); login("admin");
+        assertThrows(BusinessException.class, () -> service.complete(id));
+        login("manager"); service.decide(id, false, "Odbijeno."); login("admin");
+        assertThrows(BusinessException.class, () -> service.complete(id));
+        login("employee"); Long second = service.submit(form()); service.revoke(second); login("admin");
+        assertThrows(BusinessException.class, () -> service.complete(second));
+        assertEquals(0, count("access_grants"));
+    }
+    @Test void fulfillmentRequiresActiveUserAndResource() {
+        Long id = approved();
+        tx.executeWithoutResult(s -> users.findById(employeeId).orElseThrow().deactivate());
+        assertThrows(BusinessException.class, () -> service.complete(id));
+        tx.executeWithoutResult(s -> {
+            users.findById(employeeId).orElseThrow().activate(); resources.findById(resourceId).orElseThrow().deactivate();
+        });
+        assertThrows(BusinessException.class, () -> service.complete(id));
+        assertEquals(0, count("access_grants"));
+        assertEquals(RequestStatus.APPROVED, service.get(id).status());
+    }
+    @Test void duplicateGrantAcrossDifferentHistoricalRequestsIsRejected() {
+        Long id = approved();
+        Long duplicate = tx.execute(s -> {
+            var request = new AccessRequest(users.findById(employeeId).orElseThrow(),
+                resources.findById(resourceId).orElseThrow(), "Synthetic legacy duplicate");
+            request.approve(users.findById(managerId).orElseThrow());
+            return requests.save(request).getId();
+        });
+        service.complete(id);
+        assertThrows(BusinessException.class, () -> service.complete(duplicate));
+        assertEquals(1, count("access_grants"));
+    }
+    @Test void concurrentFulfillmentProducesExactlyOneGrant() throws Exception {
+        Long id = approved();
+        assertEquals(1, concurrent("admin", () -> service.complete(id)));
+        assertEquals(1, count("access_grants"));
+        assertEquals(1, jdbc.queryForObject("select count(*) from audit_logs where action='ACCESS_GRANTED'", Integer.class));
+    }
+    @Test void fulfillmentRollsBackGrantStatusAndAudit() {
+        Long id = approved();
+        AuditService target = org.springframework.test.util.AopTestUtils.getUltimateTargetObject(audit);
+        doThrow(new IllegalStateException("Synthetic audit failure")).when(target).request(any(), eq(AuditAction.ACCESS_GRANTED), eq(id));
+        assertThrows(IllegalStateException.class, () -> service.complete(id));
+        assertEquals(RequestStatus.APPROVED, service.get(id).status());
+        assertEquals(0, count("access_grants")); assertEquals(2, count("audit_logs"));
+    }
+    @Test void fulfillmentRequiresCurrentAdminAndHttpCsrf() throws Exception {
+        Long id = approved();
+        for (String name : List.of("employee", "manager", "security", "auditor")) {
+            login(name);
+            assertThrows(AccessDeniedException.class, () -> service.complete(id));
+            assertThrows(AccessDeniedException.class, () -> service.grants("", 0));
+            mvc.perform(post("/requests/" + id + "/complete").with(authentication(auth(name))).with(csrf()))
+                .andExpect(status().isForbidden());
+            mvc.perform(get("/admin/grants").with(authentication(auth(name)))).andExpect(status().isForbidden());
+        }
+        var actor = auth("admin");
+        mvc.perform(get("/admin/requests").with(authentication(actor))).andExpect(status().isOk());
+        mvc.perform(post("/requests/" + id + "/complete").with(authentication(actor))).andExpect(status().isForbidden());
+        mvc.perform(post("/requests/" + id + "/complete").with(authentication(actor)).with(csrf()))
+            .andExpect(status().is3xxRedirection());
+        mvc.perform(get("/admin/grants").with(authentication(actor))).andExpect(status().isOk())
+            .andExpect(content().string(containsString("Probni resurs")));
+        tx.executeWithoutResult(s -> users.findByUsername("admin").orElseThrow().replaceRoles(Set.of()));
+        SecurityContextHolder.getContext().setAuthentication(actor);
+        assertThrows(AccessDeniedException.class, () -> service.complete(id));
+        assertThrows(AccessDeniedException.class, () -> service.pending("", 0));
+    }
+    // DDL changes invalidate PostgreSQL prepared result metadata; recreate this test pool afterwards.
+    @org.springframework.test.annotation.DirtiesContext
+    @Test void migrationIsRepeatableAndPreservesExistingRows() throws Exception {
+        Long id = service.submit(form());
+        String migration = java.nio.file.Files.readString(java.nio.file.Path.of("docs/database/003_access_request_workflow.sql"));
+        jdbc.execute("alter table access_requests drop constraint ck_requests_state");
+        jdbc.execute("alter table access_requests drop column decision_note, drop column revoked_at");
+        jdbc.execute("alter table access_requests drop constraint access_requests_status_check");
+        jdbc.execute("alter table access_requests add constraint access_requests_status_check check (status in ('SUBMITTED','APPROVED','REJECTED','COMPLETED'))");
+        jdbc.execute(migration); jdbc.execute(migration);
+        assertEquals(RequestStatus.SUBMITTED, service.get(id).status());
+        assertEquals(6, count("users")); assertEquals(1, count("resources"));
+        service.revoke(id); assertEquals(RequestStatus.REVOKED, service.get(id).status());
+        assertEquals(7, jdbc.queryForObject("select count(*) from information_schema.tables where table_schema='public' and table_type='BASE TABLE'", Integer.class));
+    }
+
+    @Test void documentedSchemaCreatesExactlySevenTables() throws Exception {
+        String schema = java.nio.file.Files.readString(java.nio.file.Path.of("docs/database/schema.sql"));
+        tx.executeWithoutResult(s -> {
+            jdbc.execute("create schema workflow_schema_test");
+            jdbc.execute("set local search_path to workflow_schema_test");
+            jdbc.execute(schema);
+            assertEquals(7, jdbc.queryForObject("select count(*) from information_schema.tables where table_schema='workflow_schema_test' and table_type='BASE TABLE'", Integer.class));
+            s.setRollbackOnly();
+        });
+    }
+
+    @Test void competingDecisionAndWithdrawalStayConsistent() throws Exception {
+        Long id = service.submit(form());
+        Authentication manager = auth("manager"), employee = auth("employee");
+        var start = new CountDownLatch(1);
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var decision = pool.submit(() -> race(start, manager, () -> service.decide(id, true, "")));
+            var withdrawal = pool.submit(() -> race(start, employee, () -> service.revoke(id)));
+            start.countDown(); decision.get(20, TimeUnit.SECONDS); assertTrue(withdrawal.get(20, TimeUnit.SECONDS));
+        }
+        login("employee"); assertEquals(RequestStatus.REVOKED, service.get(id).status());
+        assertEquals(0, count("access_grants"));
+    }
+
+    @Test void competingFulfillmentAndWithdrawalHaveOneWinner() throws Exception {
+        Long id = approved(); Authentication admin = auth("admin"), employee = auth("employee");
+        var start = new CountDownLatch(1);
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var completion = pool.submit(() -> race(start, admin, () -> service.complete(id)));
+            var withdrawal = pool.submit(() -> race(start, employee, () -> service.revoke(id)));
+            start.countDown();
+            assertNotEquals(completion.get(20, TimeUnit.SECONDS), withdrawal.get(20, TimeUnit.SECONDS));
+        }
+        login("employee");
+        boolean completed = service.get(id).status() == RequestStatus.COMPLETED;
+        assertEquals(completed ? 1 : 0, count("access_grants"));
+        assertEquals(3, count("audit_logs"));
+    }
+
+    boolean race(CountDownLatch start, Authentication actor, Runnable action) throws Exception {
+        SecurityContextHolder.getContext().setAuthentication(actor);
+        try {
+            if (!start.await(10, TimeUnit.SECONDS)) throw new AssertionError("Start timeout");
+            action.run(); return true;
+        } catch (BusinessException e) { return false; }
+        finally { SecurityContextHolder.clearContext(); }
+    }
+
+    @Test void concurrentDecisionsAndWithdrawalRollback() throws Exception {
+        Long id = service.submit(form());
+        assertEquals(1, concurrent("manager", () -> service.decide(id, true, "")));
+        login("employee");
+        AuditService target = org.springframework.test.util.AopTestUtils.getUltimateTargetObject(audit);
+        doThrow(new IllegalStateException("Synthetic audit failure")).when(target).request(any(), eq(AuditAction.REQUEST_REVOKED), eq(id));
+        assertThrows(IllegalStateException.class, () -> service.revoke(id));
+        assertEquals(RequestStatus.APPROVED, service.get(id).status()); assertNull(service.get(id).revokedAt());
+    }
+
+    @Test void combinedRolesPermitUnrelatedDecisionButRevokedSecurityRoleDoesNot() {
+        Long id = service.submit(form());
+        tx.executeWithoutResult(s -> users.findByUsername("auditor").orElseThrow()
+            .addRole(roles.findByName(RoleName.IT_SECURITY).orElseThrow()));
+        login("auditor"); assertEquals(1, service.all("", null, 0).getTotalElements());
+        service.decide(id, true, "Kombinovane uloge");
+        tx.executeWithoutResult(s -> users.findByUsername("auditor").orElseThrow().replaceRoles(Set.of()));
+        assertThrows(AccessDeniedException.class, () -> service.all("", null, 0));
+        assertThrows(AccessDeniedException.class, () -> service.get(id));
+        assertThrows(AccessDeniedException.class, () -> service.decide(id, false, "Zastarela sesija"));
+    }
 
     @Test void managerApprovalRecordsDecisionAndAudit() {
         Long id = service.submit(form()); login("manager");

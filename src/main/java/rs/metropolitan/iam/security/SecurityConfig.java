@@ -31,6 +31,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/requests/*/approve", "/requests/*/reject").hasAnyRole("MANAGER", "IT_SECURITY")
                 .requestMatchers(HttpMethod.POST, "/requests/*/revoke").authenticated()
                 .requestMatchers(HttpMethod.POST, "/requests/*/complete").hasRole("IAM_ADMIN")
+                .requestMatchers(HttpMethod.GET, "/admin/requests", "/admin/grants").hasRole("IAM_ADMIN")
                 .requestMatchers("/admin/users", "/admin/users/**", "/admin/resources", "/admin/resources/**")
                     .hasRole("IAM_ADMIN")
                 .requestMatchers(HttpMethod.GET, "/requests/all", "/requests/all/**",
