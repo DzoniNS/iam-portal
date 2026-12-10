@@ -1,5 +1,14 @@
 # IAM Portal — radna pravila
 
+## Trajna jezička pravila
+- Sva komunikacija sa korisnikom i izveštaji moraju biti na srpskom jeziku, latinicom.
+- Kompletan korisnički interfejs aplikacije mora biti na srpskom jeziku, latinicom.
+- Navigacija, dugmad, forme, poruke o greškama i validaciji moraju biti na srpskom jeziku.
+- Projektna dokumentacija mora biti na srpskom jeziku.
+- Java klase, metode, promenljive, SQL tabele, kolone, tehnički logovi i Git commit poruke ostaju na engleskom jeziku.
+- Interne vrednosti statusa i uloga ostaju na engleskom, ali njihov prikaz korisniku mora biti na srpskom.
+- Koristiti UTF-8 i ispravne karaktere č, ć, š, ž, đ. Ne prevoditi podatke u bazi niti menjati poslovnu logiku radi prevoda.
+
 ## Kontekst i arhitektura
 Individualni fakultetski projekat SE201. Ne izmišljati dodatne fakultetske zahteve.
 Modularni monolit, paket `rs.metropolitan.iam`, moduli identity, resource, access,
@@ -36,7 +45,7 @@ Demo podaci su opcioni, fiktivni, ponovljivi i ograničeni na dev profil.
 Ne menjati privilegije ili lozinke stvarne baze radi testiranja.
 
 ## Kod i provere
-Constructor injection, jasna imena, mali DTO-i, validacija i u kontroleru i u
+Ubrizgavanje zavisnosti kroz konstruktor, jasna imena, mali DTO-i, validacija i u kontroleru i u
 servisu. Ne koristiti Lombok niti komplikovane generičke obrasce.
 Servisne transakcije štite poslovne invarijante i audit; konkurentne izmene
 ne smeju zaobići zaštitu administratora i hijerarhije.

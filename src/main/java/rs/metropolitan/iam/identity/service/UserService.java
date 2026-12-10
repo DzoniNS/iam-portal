@@ -153,7 +153,7 @@ public class UserService {
             throw new BusinessException("Korisničko ime je zauzeto.");
         }
         if (users.findByEmail(email).filter(user -> !Objects.equals(id, user.getId())).isPresent()) {
-            throw new BusinessException("Email je zauzet.");
+            throw new BusinessException("Adresa elektronske pošte je zauzeta.");
         }
     }
 

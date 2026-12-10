@@ -1,12 +1,12 @@
 # IAM Portal — status projekta
 
-Ažurirano: 9. decembar 2026. Završena faza administracije korisnika i resursa.
+Ažurirano: 10. decembar 2026. Završena faza usklađivanja jezika korisničkog interfejsa i dokumentacije.
 Java 21, Spring Boot 4.2.0, PostgreSQL 19; modularni monolit, rs.metropolitan.iam.
 
 ## Implementirano
 - Sedam tabela, šest JPA entiteta/repozitorijuma i dokumentovan SQL model.
 - PostgreSQL autentifikacija, BCrypt 12, CSRF, POST odjava, HTTP i metodski RBAC.
-- Login, Dashboard sa navigacijom prema ulogama i 403 prikaz.
+- Prijava, početna stranica sa navigacijom prema ulogama i prikaz greške 403.
 - UserService, DTO-i i forme: paginirana pretraga, filteri statusa/uloge,
   kreiranje/izmena, uloge, rukovodilac, aktivacija/deaktivacija i reset lozinke.
 - Jedinstveni username/email, obavezna polja, zaštita od sopstvenog rukovodioca,
@@ -20,15 +20,16 @@ Java 21, Spring Boot 4.2.0, PostgreSQL 19; modularni monolit, rs.metropolitan.ia
 
 ## Rezultati provera
 - Prethodna faza: 71 uspešan test; administracija korisnika: 86 testova.
-- Završni izolovani clean verify: **95 testova, 0 grešaka, 0 preskočenih; BUILD SUCCESS**.
+- Administracija korisnika i resursa: 95 uspešnih testova.
+- Završni izolovani clean verify posle prevoda: **97 testova, 0 grešaka, 0 preskočenih; BUILD SUCCESS**.
 - Raspodela: model 27 + contextLoads 1, autentifikacija 12, RBAC 23,
-  demo korisnici 8, demo resursi 2, administracija 20, validacija 2.
+  demo korisnici 8, demo resursi 2, administracija i jezički prikazi 22, validacija 2.
 - Provereni konkurentni upisi, ciklusi, poslednji administrator, rollback pri
   neuspehu audita, stvarni Thymeleaf prikazi, CSRF i servisna autorizacija.
 - Zasebni PostgreSQL klaster: 127.0.0.1:55432/iam_test. DynamicPropertySource
   sprečava preusmeravanje testova na demo bazu preko Windows promenljivih.
 - Test klaster je zaustavljen po završetku; potvrđeno tačno sedam tabela.
-- U iam_db primenjena samo DDL izmena audit CHECK ograničenja; demonstracioni
+- U prethodnoj fazi u iam_db primenjena je samo DDL izmena audit CHECK ograničenja; demonstracioni
   redovi ostali nepromenjeni: 5 korisnika, 0 resursa, 0 audit zapisa.
 - Ranije pokrenuta aplikacija nije restartovana u ovoj fazi. Za ručnu proveru
   restartovati spring-boot:run ili koristiti novi JAR.
@@ -41,13 +42,26 @@ Java 21, Spring Boot 4.2.0, PostgreSQL 19; modularni monolit, rs.metropolitan.ia
 | 3951f4a | Implement database authentication and password security |
 | 2d9947c | Add role-based authorization and security tests |
 | 9c6bf37 | Implement user administration and validation |
-| Završni commit ove faze | Implement resource catalog management and audit logging |
+| a528085 | Implement resource catalog management and audit logging |
+| Završni commit ove faze | Localize interface and documentation in Serbian Latin |
 
 Poslednji red je commit koji sadrži ovu verziju dokumenta; njegov ID daje
-`git log --oneline feature/user-resource-management`.
-Isporuka ove faze: develop, spajanjem feature/user-resource-management nakon uspešnih provera. Bez GitHub objavljivanja.
+`git log --oneline feature/serbian-localization`.
+Isporuka ove faze: develop, spajanjem feature/serbian-localization nakon uspešnih provera. Bez GitHub objavljivanja.
 
-## Kreirane i izmenjene datoteke
+## Jezičko usklađivanje
+- AGENTS.md sadrži trajna pravila za srpski jezik, latinicu i UTF-8.
+- Šabloni koriste srpsku latinicu; uloge i statusi imaju prevedene prikaze,
+  dok interne vrednosti, tehnički identifikatori i Git poruke ostaju na engleskom.
+- Dodati messages.properties, ValidationMessages.properties i templates/error.html.
+- Prevedene poruke validacije, korisničke poruke i komentari SQL dokumentacije.
+- Provereni prikazi uloga, statusa i validacije i sa engleskim jezikom pregledača,
+  kao i HTML stranica greške bez otkrivanja tehničke poruke.
+- U pregledanim projektnim datotekama nisu pronađeni poljski tekstovi.
+- Poslovna logika, SQL naredbe i struktura sedam tabela nisu menjani.
+  Testovi nisu menjali glavnu bazu niti demonstracione podatke.
+
+## Kreirane i izmenjene datoteke prethodne administrativne faze
 Java putanje su relativne u odnosu na src/main/java/rs/metropolitan/iam.
 
 - Koren: AGENTS.md, PROJECT_STATUS.md, .gitignore; scripts/test.ps1.

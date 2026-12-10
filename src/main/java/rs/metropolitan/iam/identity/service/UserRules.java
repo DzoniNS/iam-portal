@@ -27,7 +27,7 @@ public final class UserRules {
             throw new BusinessException("Mora ostati najmanje jedan aktivan IAM administrator.");
         }
         if (target.getId().equals(actorId) && (!remainsActive || !remainsAdmin)) {
-            throw new BusinessException("Ne možete deaktivirati sebe ili ukloniti sopstvenu IAM_ADMIN ulogu.");
+            throw new BusinessException("Ne možete deaktivirati sebe ili ukloniti sopstvenu ulogu IAM administratora.");
         }
     }
 }

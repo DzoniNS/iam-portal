@@ -65,7 +65,7 @@ class AuthenticationIntegrationTest extends rs.metropolitan.iam.IsolatedPostgres
         mvc.perform(get("/dashboard").session((MockHttpSession) result.getRequest().getSession(false)))
             .andExpect(status().isOk()).andExpect(view().name("dashboard"))
             .andExpect(content().string(containsString("Synthetic Login User")))
-            .andExpect(content().string(containsString("EMPLOYEE")))
+            .andExpect(content().string(containsString("Zaposleni")))
             .andExpect(content().string(containsString("name=\"_csrf\"")));
     }
 

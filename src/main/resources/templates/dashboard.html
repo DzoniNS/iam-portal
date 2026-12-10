@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="sr" xmlns:th="http://www.thymeleaf.org">
+<html lang="sr-Latn" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -10,9 +10,9 @@
 <main class="card">
     <p class="brand">IAM Portal · SE201</p>
     <h1>Dobro došli, <span th:text="${fullName}">Korisnik</span></h1>
-    <p>Korisničko ime: <strong th:text="${username}">username</strong></p>
+    <p>Korisničko ime: <strong th:text="${username}">Korisnik</strong></p>
     <h2>Vaše uloge</h2>
-    <ul><li th:each="role : ${roles}" th:text="${role}">Uloga</li></ul>
+    <ul><li th:each="role : ${roles}" th:text="#{${'role.' + role}}">Uloga</li></ul>
     <nav aria-label="Funkcionalnosti">
         <p><a th:href="@{/resources}">Katalog aktivnih resursa</a></p>
         <div th:if="${roles.contains('IAM_ADMIN')}">

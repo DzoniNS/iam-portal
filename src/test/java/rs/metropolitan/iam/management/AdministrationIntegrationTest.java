@@ -408,4 +408,39 @@ class AdministrationIntegrationTest extends rs.metropolitan.iam.IsolatedPostgres
             .andExpect(status().isOk()).andExpect(content().string(containsString("/resources")))
             .andExpect(content().string(not(containsString("/admin/users"))));
     }
+
+    @Test
+    void rolesStatusesAndValidationUseSerbianLatinEvenWithEnglishBrowser() throws Exception {
+        Authentication actor = auth("admin-fixture");
+        mvc.perform(get("/admin/users").with(authentication(actor)).header("Accept-Language", "en"))
+            .andExpect(status().isOk())
+            .andExpect(content().string(containsString("IAM administrator")))
+            .andExpect(content().string(containsString("Zaposleni")))
+            .andExpect(content().string(containsString("Rukovodilac")))
+            .andExpect(content().string(containsString("IT bezbednost")))
+            .andExpect(content().string(containsString("Revizor")))
+            .andExpect(content().string(containsString(">Aktivan<")))
+            .andExpect(content().string(not(containsString(">ACTIVE<"))))
+            .andExpect(content().string(not(containsString(">IAM_ADMIN<"))));
+        mvc.perform(post("/admin/users").with(authentication(actor)).with(csrf())
+                .header("Accept-Language", "en").param("username", "")
+                .param("email", "invalid").param("fullName", ""))
+            .andExpect(status().isOk())
+            .andExpect(content().string(containsString("Polje je obavezno.")))
+            .andExpect(content().string(containsString("Unesite ispravnu adresu elektronske pošte.")))
+            .andExpect(content().string(not(containsString("must not be blank"))));
+    }
+
+    @Test
+    void genericErrorPageUsesSerbianAndDoesNotExposeTechnicalMessage() throws Exception {
+        mvc.perform(get("/error").accept("text/html").with(request -> {
+                request.setDispatcherType(jakarta.servlet.DispatcherType.ERROR);
+                request.setAttribute(jakarta.servlet.RequestDispatcher.ERROR_STATUS_CODE, 404);
+                request.setAttribute(jakarta.servlet.RequestDispatcher.ERROR_MESSAGE, "Internal technical message");
+                return request;
+            }))
+            .andExpect(status().isNotFound())
+            .andExpect(content().string(containsString("Tražena stranica ne postoji.")))
+            .andExpect(content().string(not(containsString("Internal technical message"))));
+    }
 }

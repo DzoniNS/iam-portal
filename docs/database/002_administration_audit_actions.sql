@@ -1,6 +1,6 @@
--- Extend audit actions without changing tables or existing rows.
--- Run once against an existing IAM schema before using the administration services.
--- Safe to rerun; all actions from earlier phases remain allowed.
+-- Proširenje audit akcija bez promene tabela ili postojećih redova.
+-- Izvršiti pre upotrebe administrativnih servisa nad postojećom šemom.
+-- Ponovljeno izvršavanje je dozvoljeno; sve prethodne akcije ostaju podržane.
 BEGIN;
 ALTER TABLE audit_logs DROP CONSTRAINT IF EXISTS audit_logs_action_check;
 ALTER TABLE audit_logs ADD CONSTRAINT audit_logs_action_check CHECK (action IN (
