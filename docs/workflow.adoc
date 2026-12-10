@@ -1,0 +1,22 @@
+= Zahtevi za pristup
+
+== Podnošenje
+Svaki aktivan prijavljeni korisnik može podneti zahtev preko `/requests/new`.
+Podnosilac se određuje iz autentifikovane sesije i ponovo proverava u bazi.
+Obavezni su aktivan resurs, poslovno obrazloženje do 2000 znakova i aktivan
+neposredni rukovodilac sa ulogom MANAGER. Klijent ne određuje podnosioca.
+Nije dozvoljen drugi SUBMITTED/APPROVED zahtev niti novi zahtev za već dodeljen pristup.
+Odbijen zahtev ne blokira ponovno podnošenje.
+
+`GET /requests/mine` prikazuje sopstvene zahteve uz pretragu, filter statusa i
+stranice po 20 redova. `GET /requests/{id}` proverava pravo pristupa u servisu.
+`POST /requests` podnosi zahtev; CSRF token je obavezan.
+
+== Transakcije
+Servis pre mutacije uzima PostgreSQL transakcijska savetodavna zaključavanja
+(201, 1), pa (201, 2), ista koja koriste administracija korisnika i resursa.
+Time se serijalizuju provere i upisi kroz aplikaciju, uključujući paralelne
+zahteve i promene rukovodioca, uloge ili aktivnog statusa. Zaključavanja traju
+do završetka transakcije. Audit i poslovni upis pripadaju istoj transakciji.
+Ovo je jednostavno rešenje za studentski projekat; ograničava propusnost upisa.
+Direktni SQL koji ne poštuje protokol zaključavanja može zaobići servisna pravila.

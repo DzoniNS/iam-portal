@@ -1,0 +1,113 @@
+package rs.metropolitan.iam.access.service;
+
+import java.util.List;
+import java.util.Objects;
+import org.springframework.data.domain.*;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import rs.metropolitan.iam.access.dto.*;
+import rs.metropolitan.iam.access.model.*;
+import rs.metropolitan.iam.access.repository.*;
+import rs.metropolitan.iam.audit.model.AuditAction;
+import rs.metropolitan.iam.audit.service.AuditService;
+import rs.metropolitan.iam.common.*;
+import rs.metropolitan.iam.identity.dto.Option;
+import rs.metropolitan.iam.identity.model.*;
+import rs.metropolitan.iam.resource.repository.ITResourceRepository;
+import rs.metropolitan.iam.security.CurrentUser;
+import rs.metropolitan.iam.security.authorization.*;
+
+@Service
+@CanUseOwnRequests
+@Transactional(readOnly = true)
+public class RequestService {
+    private final AccessRequestRepository requests;
+    private final AccessGrantRepository grants;
+    private final ITResourceRepository resources;
+    private final CurrentUser current;
+    private final AuditService audit;
+    private final InputValidation validation;
+    private final JdbcTemplate jdbc;
+
+    public RequestService(AccessRequestRepository requests, AccessGrantRepository grants,
+            ITResourceRepository resources, CurrentUser current, AuditService audit,
+            InputValidation validation, JdbcTemplate jdbc) {
+        this.requests = requests; this.grants = grants; this.resources = resources;
+        this.current = current; this.audit = audit; this.validation = validation; this.jdbc = jdbc;
+    }
+
+    public List<Option> activeResources() {
+        current.active();
+        return resources.findAll().stream().filter(r -> r.isActive())
+            .map(r -> new Option(r.getId(), r.getName())).toList();
+    }
+
+    @Transactional
+    public Long submit(RequestForm form) {
+        lock();
+        User actor = current.active();
+        validation.validate(form);
+        User manager = actor.getManager();
+        if (manager == null || manager.getStatus() != AccountStatus.ACTIVE
+                || !has(manager, RoleName.MANAGER) || same(manager, actor)) {
+            throw new BusinessException("Potreban je aktivan neposredni rukovodilac sa ulogom rukovodioca.");
+        }
+        var resource = resources.findById(form.getResourceId())
+            .orElseThrow(() -> new BusinessException("Resurs ne postoji."));
+        if (!resource.isActive()) throw new BusinessException("Resurs nije aktivan.");
+        if (grants.existsByRequestRequesterIdAndRequestResourceId(actor.getId(), resource.getId())) {
+            throw new BusinessException("Već imate evidentiran pristup ovom resursu.");
+        }
+        if (requests.existsByRequesterIdAndResourceIdAndStatusIn(actor.getId(), resource.getId(),
+                List.of(RequestStatus.SUBMITTED, RequestStatus.APPROVED))) {
+            throw new BusinessException("Već postoji aktivan zahtev za ovaj resurs.");
+        }
+        var request = requests.save(new AccessRequest(actor, resource, form.getJustification().trim()));
+        audit.request(actor, AuditAction.REQUEST_SUBMITTED, request.getId());
+        return request.getId();
+    }
+
+    public Page<RequestView> mine(String q, RequestStatus status, int page) {
+        return search(current.active().getId(), null, q, status, page);
+    }
+
+    public RequestView get(Long id) {
+        User actor = current.active();
+        AccessRequest request = find(id);
+        if (!same(actor, request.getRequester())) deny();
+        return view(request);
+    }
+
+    private Page<RequestView> search(Long owner, Long manager, String q, RequestStatus status, int page) {
+        return requests.search(owner, manager, status, InputValidation.search(q),
+            PageRequest.of(Math.max(0, page), 20, Sort.by(Sort.Direction.DESC, "submittedAt", "id")))
+            .map(this::view);
+    }
+
+    private AccessRequest find(Long id) {
+        return requests.findById(id).orElseThrow(() -> new BusinessException("Zahtev nije dostupan."));
+    }
+
+    private RequestView view(AccessRequest r) {
+        return new RequestView(r.getId(), r.getRequester().getUsername(), r.getResource().getName(),
+            r.getJustification(), r.getStatus(), r.getSubmittedAt(),
+            r.getDecidedBy() == null ? null : r.getDecidedBy().getUsername(), r.getDecidedAt());
+    }
+
+    // Same lock order as administrative mutations: user state first, then resources.
+    // Also serializes duplicate submissions and fulfillment across application instances.
+    private void lock() {
+        jdbc.execute("select pg_advisory_xact_lock(201, 1)");
+        jdbc.execute("select pg_advisory_xact_lock(201, 2)");
+    }
+
+    private boolean has(User user, RoleName role) {
+        return user.getRoles().stream().anyMatch(r -> r.getName() == role);
+    }
+    private boolean same(User left, User right) {
+        return left != null && right != null && Objects.equals(left.getId(), right.getId());
+    }
+    private void deny() { throw new AccessDeniedException("Nemate pravo pristupa ovom zahtevu."); }
+}

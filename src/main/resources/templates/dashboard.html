@@ -15,12 +15,12 @@
     <ul><li th:each="role : ${roles}" th:text="#{${'role.' + role}}">Uloga</li></ul>
     <nav aria-label="Funkcionalnosti">
         <p><a th:href="@{/resources}">Katalog aktivnih resursa</a></p>
+        <p><a th:href="@{/requests/new}">Novi zahtev</a> · <a th:href="@{/requests/mine}">Moji zahtevi</a></p>
         <div th:if="${roles.contains('IAM_ADMIN')}">
             <p><a th:href="@{/admin/users}">Upravljanje korisnicima</a></p>
             <p><a th:href="@{/admin/resources}">Upravljanje resursima</a></p>
         </div>
     </nav>
-    <p>Podnošenje i obrada zahteva biće dodati u narednoj fazi.</p>
     <form method="post" th:action="@{/logout}">
         <button type="submit" class="secondary">Odjavi se</button>
     </form>

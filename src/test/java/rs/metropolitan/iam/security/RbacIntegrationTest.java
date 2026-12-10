@@ -25,9 +25,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @org.springframework.test.context.ActiveProfiles("test")
-@SpringBootTest
+@org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest(controllers = RbacIntegrationTest.TestRoutes.class)
 @AutoConfigureMockMvc(print = MockMvcPrint.NONE)
-@Import(RbacIntegrationTest.Probes.class)
+@Import({RbacIntegrationTest.Probes.class, SecurityConfig.class, rs.metropolitan.iam.web.PageController.class})
 class RbacIntegrationTest extends rs.metropolitan.iam.IsolatedPostgresTest {
     @Autowired MockMvc mvc;
     @Autowired MethodProbe methods;

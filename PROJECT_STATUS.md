@@ -112,3 +112,8 @@ Java putanje su relativne u odnosu na src/main/java/rs/metropolitan/iam.
 4. Audit pregled, statistika, proširen UI i dokumentacija za odbranu.
 
 Ažurirati ovaj dokument nakon svake završene razvojne faze.
+
+## Razvoj workflow-a — etapa 1
+Podnošenje, pregled sopstvenih zahteva, vlasništvo, validacija i audit su implementirani.
+Izolovani clean verify: 104 uspešna testa, sedam tabela. Odlučivanje i realizacija su naredne etape iste faze.
+Grana: feature/access-request-workflow. Dokumentacija: docs/workflow.adoc.

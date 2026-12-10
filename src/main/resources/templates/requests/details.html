@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<html lang="sr-Latn" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="UTF-8"><title>Detalji zahteva | IAM Portal</title><link rel="stylesheet" th:href="@{/css/portal.css}"></head>
+<body><main class="card"><a th:href="@{/dashboard}">Početna stranica</a> · <a th:href="@{/requests/mine}">Moji zahtevi</a>
+<h1>Zahtev <span th:text="${request.id}"></span></h1><dl>
+<dt>Podnosilac</dt><dd th:text="${request.requester}"></dd><dt>IT resurs</dt><dd th:text="${request.resource}"></dd>
+<dt>Status</dt><dd th:text="#{${'status.' + request.status}}"></dd><dt>Poslovno obrazloženje</dt><dd th:text="${request.justification}"></dd>
+<dt>Podnet (UTC)</dt><dd th:text="${request.submittedAt}"></dd><dt>Donosilac odluke</dt><dd th:text="${request.decidedBy}"></dd>
+<dt>Vreme odluke (UTC)</dt><dd th:text="${request.decidedAt}"></dd></dl>
+</main></body></html>
