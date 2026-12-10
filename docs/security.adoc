@@ -152,3 +152,8 @@ CSRF na prijavi i izmenama, POST odjava, matrica HTTP uloga, metodska zaštita,
 
 * https://docs.spring.io/spring-security/reference/servlet/authentication/passwords/[Spring Security username/password authentication]
 * https://docs.spring.io/spring-security/reference/servlet/authorization/method-security.html[Spring Security method security]
+
+== Audit, statistika i Dashboard
+Rute /audit i /statistics sada imaju kontrolere i servise sa proverom aktuelnih
+ovlašćenja. Dashboard takođe čita trenutno ime, status i uloge iz baze.
+Detalji autorizacije, opsega podataka i upita: docs/reporting.adoc.

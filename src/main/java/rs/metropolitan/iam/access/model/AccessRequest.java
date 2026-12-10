@@ -13,6 +13,7 @@ import rs.metropolitan.iam.resource.model.ITResource;
     @Index(name = "idx_requests_requester", columnList = "requester_id"),
     @Index(name = "idx_requests_resource", columnList = "resource_id"),
     @Index(name = "idx_requests_decided_by", columnList = "decided_by_id"),
+    @Index(name = "idx_requests_submitted", columnList = "submitted_at"),
     @Index(name = "idx_requests_status_submitted", columnList = "status,submitted_at")
 }, check = @CheckConstraint(name = "ck_requests_state", constraint =
     "length(trim(justification)) > 0 AND " +

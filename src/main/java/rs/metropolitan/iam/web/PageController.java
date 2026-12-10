@@ -16,15 +16,6 @@ public class PageController {
     @GetMapping("/")
     public String home() { return "redirect:/dashboard"; }
 
-    @GetMapping("/dashboard")
-    public String dashboard(@AuthenticationPrincipal PortalUserDetails user, Model model) {
-        model.addAttribute("fullName", user.getFullName());
-        model.addAttribute("username", user.getUsername());
-        model.addAttribute("roles", user.getAuthorities().stream()
-            .map(authority -> authority.getAuthority().replaceFirst("^ROLE_", "")).sorted().toList());
-        return "dashboard";
-    }
-
     // Security forwards retain the original method (including POST/DELETE).
     @RequestMapping("/access-denied")
     public String accessDenied(HttpServletResponse response) {

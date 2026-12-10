@@ -116,6 +116,7 @@ CREATE INDEX idx_requests_requester ON access_requests(requester_id);
 CREATE INDEX idx_requests_resource ON access_requests(resource_id);
 CREATE INDEX idx_requests_decided_by ON access_requests(decided_by_id);
 CREATE INDEX idx_requests_status_submitted ON access_requests(status, submitted_at);
+CREATE INDEX idx_requests_submitted ON access_requests(submitted_at);
 CREATE INDEX idx_grants_granted_by ON access_grants(granted_by_id);
 CREATE INDEX idx_audit_actor ON audit_logs(actor_id);
 CREATE INDEX idx_audit_subject ON audit_logs(subject_type, subject_id);

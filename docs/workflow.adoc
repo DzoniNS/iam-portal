@@ -88,8 +88,7 @@ sukobi povlačenja i realizacije, CSRF, stvarni HTML prikazi i ponovljiva migrac
 Test migracije ponovo kreira testni skup JDBC konekcija posle promene šeme.
 Dokumentovana schema.sql proverena je u privremenoj šemi izolovane baze.
 
-Nema ukidanja već dodeljenih prava, dvostepenog odobravanja, kompletnog prikaza
-audita ili statistike. Odluka rukovodioca ili IT bezbednosti je pojedinačna odluka,
+Nema ukidanja već dodeljenih prava ni dvostepenog odobravanja. Audit pregled i statistika opisani su u docs/reporting.adoc. Odluka rukovodioca ili IT bezbednosti je pojedinačna odluka,
 ne dve uzastopne faze. Vremena su jasno označena kao UTC.
 Promena rukovodioca menja ko vidi i odlučuje o postojećem podnetom zahtevu.
 Već doneta odluka ostaje istorijska činjenica; promena rukovodioca je ne poništava.

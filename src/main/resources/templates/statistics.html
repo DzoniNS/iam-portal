@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="sr-Latn" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Statistika sistema | IAM Portal</title><link rel="stylesheet" th:href="@{/css/portal.css}"></head>
+<body><main class="card wide"><nav><a th:href="@{/dashboard}">Početna stranica</a> · <a th:href="@{/audit}">Audit istorija</a></nav>
+<h1>Statistika sistema</h1><div th:replace="~{reporting/fragments :: cards(${stats})}"></div>
+<h2>Zahtevi prema statusu</h2><div th:replace="~{reporting/fragments :: statuses(${stats.statuses},${stats.totalRequests})}"></div>
+<h2>Najčešće traženi resursi</h2><p>Najviše pet resursa, prema svim podnetim zahtevima, nezavisno od ishoda.</p>
+<table><thead><tr><th>Resurs</th><th>Broj zahteva</th></tr></thead><tbody><tr th:each="r : ${stats.popular}"><td th:text="${r.name}"></td><td th:text="${r.count}"></td></tr></tbody></table>
+<p th:if="${#lists.isEmpty(stats.popular)}">Nema podnetih zahteva.</p>
+<h2>Podneti zahtevi u poslednjih 30 dana</h2><p>Danas i prethodnih 29 dana, prema UTC vremenu. Uključeni su i dani bez zahteva.</p>
+<div class="daily-chart" aria-label="Broj zahteva po danima"><div th:each="d : ${stats.daily}" class="daily-column" th:title="|${d.day}: ${d.count}|">
+<span class="daily-number" th:text="${d.count}"></span><div class="daily-track"><span class="daily-bar" th:style="|height: ${100.0 * d.count / stats.dailyMax}%;|"></span></div>
+<span class="daily-label" th:text="${d.day.dayOfMonth}"></span></div></div>
+<details><summary>Prikaži tačne datume i vrednosti</summary><table><thead><tr><th>Datum (UTC)</th><th>Broj zahteva</th></tr></thead>
+<tbody><tr th:each="d : ${stats.daily}"><td th:text="${d.day}"></td><td th:text="${d.count}"></td></tr></tbody></table></details>
+<h2>Poslednjih deset audit aktivnosti</h2><div th:replace="~{audit/table :: table(${stats.latestAudit})}"></div>
+</main></body></html>

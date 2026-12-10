@@ -32,3 +32,67 @@ audit događaji u ovoj fazi.
 Postojeći indeksi idx_audit_occurred, idx_audit_actor i idx_audit_subject podržavaju
 vremenski pregled i veze. Pretraga podniske sa %tekst% nema B-tree ubrzanje;
 za obim studentskog projekta ne uvodimo trigram ekstenziju ni dodatne biblioteke.
+
+== Statistika
+GET /statistics i StatisticsService.global() imaju ista prava kao audit pregled.
+SQL agregacije u StatisticsRepository računaju:
+
+* COUNT(*) i COUNT(*) FILTER za korisnike i resurse, uključujući neaktivne.
+* GROUP BY status za svih pet statusa; odsutni statusi dobijaju nulu.
+* COUNT(*) za sve evidentirane access_grants, bez simulacije novih pristupa.
+* JOIN resources i GROUP BY resource_id za pet najtraženijih resursa, po broju
+  svih zahteva nezavisno od statusa. Izjednačene vrednosti razvrstavaju se po ID-ju.
+* Vremenski opseg od početka dana pre 29 dana do početka sutrašnjeg dana (UTC),
+  GROUP BY (submitted_at AT TIME ZONE 'UTC')::date. Nedostajući dani dobijaju nulu.
+* Poslednjih deset audit aktivnosti preko zaštićenog AuditService.latest().
+
+Upiti vraćaju agregate ili male ograničene liste; ne učitavaju pune tabele.
+Vremenski izvor je Clock sa UTC zonom; testovi koriste fiksno vreme.
+Statistika i Dashboard koriste read-only REPEATABLE_READ transakcije, radi konzistentnog
+prikaza više upita. Nema keša ni tvrdokodiranih poslovnih vrednosti.
+Novi indeks idx_requests_submitted(submitted_at) podržava vremenski opseg bez
+filtera statusa. Postojeći (status, submitted_at) nije odgovarajući vodeći indeks
+za taj upit. Migracija 004_reporting_index.sql je ponovljiva; nema novih kolona/tabela.
+Globalne agregacije i rangiranje resursa i dalje obrađuju sve relevantne redove u bazi.
+
+== Početna stranica
+GET /dashboard poziva DashboardService; podnosilac se izvodi iz sesije, a status,
+ime i trenutne uloge ponovo se čitaju iz baze. Parametar tuđeg korisnika se ne prihvata.
+
+* Svi aktivni korisnici, uključujući naloge bez uloge, dobijaju sopstvene brojače
+  po statusu i pet poslednjih zahteva, uz prečice za katalog i novi zahtev.
+* MANAGER dobija broj podnetih zahteva neposredno podređenih i njihovih pet
+  poslednjih zahteva. Promena rukovodioca odmah menja ovaj opseg.
+* IAM_ADMIN, IT_SECURITY i AUDITOR dobijaju globalne kartice i poslednjih deset
+  audit aktivnosti. Globalni panel prikazuje se jednom i kod kombinacije uloga.
+* IAM_ADMIN vidi broj APPROVED zahteva za realizaciju i administrativne prečice.
+* IT_SECURITY vidi broj tuđih SUBMITTED zahteva za odlučivanje; sopstveni zahtevi
+  su isključeni iz tog broja jer o njima ne sme odlučivati.
+* Kombinovane uloge dodaju odgovarajuće panele; nemaju uticaj na poslovna pravila.
+
+Globalni podaci se ne računaju niti dodaju DTO-u za običnog zaposlenog/rukovodioca.
+Metodska zaštita i provera baze važe i kod direktnog poziva servisa.
+HTTP ovlašćenja i dalje potiču iz sesije; posle dodele nove privilegovane uloge
+može biti potrebna nova prijava. Oduzeta uloga i deaktivacija se proveravaju u bazi.
+
+== Prikazi i ručna provera
+Posle pokretanja nove verzije otvoriti http://localhost:8080/login.
+Nikola, Filip i Milan mogu proveriti /audit i /statistics. Stefan i Bojan bez dodatne
+uloge ne mogu im pristupiti. /dashboard je dostupan svakom aktivnom korisniku.
+Obaviti demo workflow iz docs/workflow.adoc da se pojave zahtevi i audit događaji.
+U trenutno praznom katalogu i evidenciji zahteva grafikoni ispravno prikazuju nule.
+Nijedan prikaz ne kreira demonstracione podatke automatski.
+
+Proveriti audit filtere za Povlačenje zahteva, tip Zahtev za pristup, identifikator
+zahteva i period. Ne postoje dugmad ili rute za izmenu/brisanje. Grafikoni koriste
+HTML meter i CSS, uz tekstualne vrednosti i tabelu tačnih dnevnih vrednosti.
+
+== Provere i ograničenja
+Izolovani clean verify obuhvata dozvoljene/zabranjene uloge, stare sesije, validaciju
+filtera, sortiranje, paginaciju, prikrivanje proizvoljnih detalja, svih pet statusa,
+tačne agregate, UTC granice, prazne tabele/periode, višestruke uloge, izolaciju
+sopstvenih/podređenih zahteva i stvarni audit povlačenja kroz RequestService.
+Nema izvoza izveštaja, automatskog osvežavanja, istorijskih snimaka statistike
+ni analitike po proizvoljno izabranom periodu. Grafik dnevnog broja je fiksnih 30 dana.
+Izvršilac se prikazuje prema trenutnom korisničkom imenu; stara imena se ne čuvaju.
+Nepoznati slobodni tekst iz audit details se namerno ne prikazuje.

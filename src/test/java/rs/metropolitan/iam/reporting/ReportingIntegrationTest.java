@@ -39,9 +39,15 @@ class ReportingIntegrationTest extends rs.metropolitan.iam.IsolatedPostgresTest 
     @Autowired JdbcTemplate jdbc;
     @Autowired TransactionTemplate tx;
     @Autowired MockMvc mvc;
+    @Autowired rs.metropolitan.iam.reporting.service.StatisticsService statistics;
+    @Autowired rs.metropolitan.iam.reporting.service.DashboardService dashboard;
+    @Autowired rs.metropolitan.iam.reporting.repository.StatisticsRepository reports;
+    @Autowired rs.metropolitan.iam.access.service.RequestService requests;
+    @org.springframework.test.context.bean.override.mockito.MockitoBean Clock clock;
     final Map<String, Long> ids = new HashMap<>();
 
     @BeforeEach void setup() {
+        org.mockito.Mockito.when(clock.withZone(ZoneOffset.UTC)).thenReturn(Clock.fixed(Instant.parse("2026-12-10T12:00:00Z"), ZoneOffset.UTC));
         clean();
         tx.executeWithoutResult(s -> {
             for (RoleName role : RoleName.values()) roles.save(new Role(role));
@@ -78,6 +84,124 @@ class ReportingIntegrationTest extends rs.metropolitan.iam.IsolatedPostgresTest 
             jdbc.update("insert into audit_logs(actor_id,action,subject_type,subject_id,occurred_at,details) values (?, 'ROLE_ASSIGNED', 'USER', ?, ?, 'role=EMPLOYEE')",
                 ids.get("admin"), i + 1, java.sql.Timestamp.from(Instant.parse("2026-01-01T12:00:00Z").plusSeconds(i * 86400L)));
         }
+    }
+
+    void sampleRequests() {
+        jdbc.update("update users set status='INACTIVE' where id=?", ids.get("other"));
+        jdbc.update("insert into resources(id,code,name,active) values (100,'TEST_A','Resurs A',true),(101,'TEST_B','Resurs B',false)");
+        int id = 100;
+        for (var status : rs.metropolitan.iam.access.model.RequestStatus.values()) {
+            boolean decision = status == rs.metropolitan.iam.access.model.RequestStatus.APPROVED
+                || status == rs.metropolitan.iam.access.model.RequestStatus.REJECTED || status == rs.metropolitan.iam.access.model.RequestStatus.COMPLETED;
+            jdbc.update("insert into access_requests(id,version,requester_id,resource_id,justification,status,submitted_at,decided_by_id,decided_at,revoked_at) " +
+                "values (?,0,?,100,'Synthetic fixture',?,'2026-12-10T10:00:00Z'::timestamptz,?,?,?)",
+                id, ids.get("employee"), status.name(), decision ? ids.get("manager") : null,
+                decision ? java.sql.Timestamp.from(Instant.parse("2026-12-10T11:00:00Z")) : null,
+                status == rs.metropolitan.iam.access.model.RequestStatus.REVOKED ? java.sql.Timestamp.from(Instant.parse("2026-12-10T11:00:00Z")) : null);
+            if (status == rs.metropolitan.iam.access.model.RequestStatus.COMPLETED)
+                jdbc.update("insert into access_grants(request_id,granted_by_id,granted_at) values (?,?,'2026-12-10T11:30:00Z'::timestamptz)", id, ids.get("admin"));
+            id++;
+        }
+        for (String name : List.of("other", "security"))
+            jdbc.update("insert into access_requests(id,version,requester_id,resource_id,justification,status,submitted_at) " +
+                "values (?,0,?,101,'Other request','SUBMITTED','2026-12-10T10:00:00Z'::timestamptz)", id++, ids.get(name));
+        jdbc.update("insert into access_requests(id,version,requester_id,resource_id,justification,status,submitted_at,decided_by_id,decided_at) " +
+            "values (200,0,?,100,'Old request','REJECTED','2026-11-10T10:00:00Z'::timestamptz,?,'2026-11-10T11:00:00Z'::timestamptz)", ids.get("employee"), ids.get("manager"));
+    }
+
+    @Test void globalStatisticsUsesAllFiveStatusesAndDatabaseCounts() {
+        sampleRequests(); auditRows();
+        var view = statistics.global();
+        assertEquals(6, view.users().total()); assertEquals(5, view.users().active()); assertEquals(1, view.users().inactive());
+        assertEquals(2, view.resources().total()); assertEquals(1, view.resources().active()); assertEquals(1, view.resources().inactive());
+        assertEquals(8, view.totalRequests()); assertEquals(1, view.grants()); assertEquals(5, view.statuses().size());
+        assertEquals(3, view.count(rs.metropolitan.iam.access.model.RequestStatus.SUBMITTED));
+        assertEquals(2, view.count(rs.metropolitan.iam.access.model.RequestStatus.REJECTED));
+        for (var status : List.of(rs.metropolitan.iam.access.model.RequestStatus.APPROVED,
+                rs.metropolitan.iam.access.model.RequestStatus.COMPLETED, rs.metropolitan.iam.access.model.RequestStatus.REVOKED)) assertEquals(1, view.count(status));
+        assertEquals("Resurs A", view.popular().getFirst().name()); assertEquals(6, view.popular().getFirst().count());
+        assertEquals(30, view.daily().size()); assertEquals(LocalDate.of(2026,11,11), view.daily().getFirst().day());
+        assertEquals(7, view.daily().getLast().count()); assertEquals(7, view.daily().stream().mapToLong(d -> d.count()).sum());
+        assertEquals(10, view.latestAudit().size());
+    }
+    @Test void dailyBoundsAreUtcInclusiveAndMissingDaysAreZero() {
+        sampleRequests();
+        jdbc.update("update access_requests set submitted_at='2026-11-11T00:00:00Z'::timestamptz where id=200");
+        assertEquals(1, statistics.global().daily().getFirst().count());
+        jdbc.update("update access_requests set submitted_at='2026-12-11T00:00:00Z'::timestamptz where id=200");
+        assertEquals(7, statistics.global().daily().stream().mapToLong(d -> d.count()).sum());
+        assertTrue(statistics.global().daily().subList(0,29).stream().allMatch(d -> d.count() == 0));
+    }
+    @Test void emptyTablesAndEmptyPeriodHaveZeroCounts() {
+        var view = statistics.global();
+        assertEquals(0, view.totalRequests()); assertEquals(0, view.grants()); assertEquals(0, view.resources().total());
+        assertEquals(5, view.statuses().size()); assertTrue(view.popular().isEmpty()); assertTrue(view.latestAudit().isEmpty());
+        assertEquals(30, view.daily().size()); assertTrue(view.daily().stream().allMatch(d -> d.count() == 0));
+        clean(); assertEquals(0, reports.users().total()); assertEquals(0, reports.resources().total());
+        assertTrue(reports.globalCounts().stream().allMatch(c -> c.count() == 0));
+        assertThrows(AccessDeniedException.class, () -> statistics.global());
+    }
+    @Test void employeeAndManagerNeverReceiveGlobalOrOthersData() throws Exception {
+        sampleRequests();
+        login("employee"); var own = dashboard.get();
+        assertNull(own.global()); assertNull(own.managerPending()); assertEquals(6, own.ownTotal());
+        assertEquals(5, own.ownRecent().size()); assertTrue(own.ownRecent().stream().allMatch(r -> r.requester().equals("employee")));
+        assertThrows(AccessDeniedException.class, () -> statistics.global());
+        mvc.perform(get("/dashboard").with(authentication(auth("employee")))).andExpect(status().isOk())
+            .andExpect(content().string(not(containsString("Resurs B")))).andExpect(content().string(not(containsString("Globalni pokazatelji"))));
+        login("manager"); var manager = dashboard.get();
+        assertEquals(1, manager.managerPending()); assertNull(manager.global()); assertEquals(0, manager.ownTotal());
+        assertTrue(manager.subordinateRecent().stream().allMatch(r -> r.requester().equals("employee")));
+        assertThrows(AccessDeniedException.class, () -> statistics.global());
+        tx.executeWithoutResult(s -> users.findById(ids.get("employee")).orElseThrow().assignManager(null));
+        assertTrue(dashboard.get().subordinateRecent().isEmpty()); assertEquals(0, dashboard.get().managerPending());
+    }
+    @Test void roleDashboardsAndReadOnlyStatisticsRoutes() throws Exception {
+        sampleRequests(); auditRows();
+        for (String name : List.of("admin", "security", "auditor")) {
+            login(name); var view = dashboard.get(); assertNotNull(view.global()); assertEquals(8, view.global().totalRequests());
+            if (name.equals("security")) assertEquals(2, view.securityPending()); else assertNull(view.securityPending());
+            mvc.perform(get("/dashboard").with(authentication(auth(name)))).andExpect(status().isOk())
+                .andExpect(content().string(containsString("Globalni pokazatelji")));
+            mvc.perform(get("/statistics").with(authentication(auth(name)))).andExpect(status().isOk())
+                .andExpect(content().string(containsString("Podneti zahtevi u poslednjih 30 dana")))
+                .andExpect(content().string(containsString("Povučen")));
+            mvc.perform(post("/statistics").with(authentication(auth(name))).with(csrf())).andExpect(status().isForbidden());
+        }
+        for (String name : List.of("employee", "manager"))
+            mvc.perform(get("/statistics").with(authentication(auth(name)))).andExpect(status().isForbidden());
+    }
+    @Test void multipleRolesCombinePanelsWithoutDuplicatingGlobalData() throws Exception {
+        sampleRequests();
+        tx.executeWithoutResult(s -> {
+            var u = users.findById(ids.get("manager")).orElseThrow();
+            u.addRole(roles.findByName(RoleName.IT_SECURITY).orElseThrow()); u.addRole(roles.findByName(RoleName.AUDITOR).orElseThrow());
+        });
+        login("manager"); var view = dashboard.get();
+        assertNotNull(view.global()); assertEquals(1, view.managerPending()); assertEquals(3, view.securityPending());
+        String html = mvc.perform(get("/dashboard").with(authentication(auth("manager")))).andExpect(status().isOk())
+            .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        assertEquals(1, html.split("Globalni pokazatelji", -1).length - 1);
+        assertEquals(1, html.split("Poslednjih deset audit aktivnosti", -1).length - 1);
+    }
+    @Test void dashboardsRefreshRolesAndRejectInactiveSessions() {
+        login("admin"); assertNotNull(dashboard.get().global());
+        tx.executeWithoutResult(s -> users.findById(ids.get("admin")).orElseThrow().replaceRoles(Set.of()));
+        assertNull(dashboard.get().global()); assertTrue(dashboard.get().roles().isEmpty());
+        assertThrows(AccessDeniedException.class, () -> statistics.global());
+        tx.executeWithoutResult(s -> users.findById(ids.get("admin")).orElseThrow().deactivate());
+        assertThrows(AccessDeniedException.class, () -> dashboard.get());
+    }
+    @Test void withdrawalAppearsInSearchAndStatistics() throws Exception {
+        jdbc.update("insert into resources(id,code,name,active) values (100,'DEMO_TEST','Probni resurs',true)");
+        login("employee"); var form = new rs.metropolitan.iam.access.dto.RequestForm(); form.setResourceId(100L); form.setJustification("Test povlačenja");
+        Long id = requests.submit(form); requests.revoke(id);
+        login("auditor");
+        var entries = audit.search(filter("", AuditAction.REQUEST_REVOKED, AuditSubjectType.ACCESS_REQUEST, id, null, null, 0));
+        assertEquals(1, entries.getTotalElements()); assertEquals("employee", entries.getContent().getFirst().actor());
+        assertEquals(1, statistics.global().count(rs.metropolitan.iam.access.model.RequestStatus.REVOKED));
+        mvc.perform(get("/audit").param("action","REQUEST_REVOKED").with(authentication(auth("auditor"))))
+            .andExpect(status().isOk()).andExpect(content().string(containsString("Povlačenje zahteva")));
     }
     @Test void auditSearchFiltersSortAndPagination() {
         auditRows();

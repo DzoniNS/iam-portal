@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="sr-Latn" xmlns:th="http://www.thymeleaf.org"><body>
+<div th:fragment="cards(stats)" class="metrics">
+<article><h3>Korisnici</h3><strong th:text="${stats.users.total}"></strong><p>Aktivni: <span th:text="${stats.users.active}"></span> · Deaktivirani: <span th:text="${stats.users.inactive}"></span></p></article>
+<article><h3>IT resursi</h3><strong th:text="${stats.resources.total}"></strong><p>Aktivni: <span th:text="${stats.resources.active}"></span> · Neaktivni: <span th:text="${stats.resources.inactive}"></span></p></article>
+<article><h3>Zahtevi ukupno</h3><strong th:text="${stats.totalRequests}"></strong></article>
+<article><h3>Dodeljeni pristupi</h3><strong th:text="${stats.grants}"></strong></article></div>
+
+<div th:fragment="statuses(counts,total)" class="status-chart">
+<div th:each="s : ${counts}" class="status-row"><span th:text="#{${'status.' + s.status}}"></span>
+<meter min="0" th:max="${total == 0 ? 1 : total}" th:value="${s.count}" th:attr="aria-label=#{${'status.' + s.status}}"></meter><strong th:text="${s.count}"></strong></div>
+</div>
+
+<div th:fragment="requests(items)" class="table-scroll"><table>
+<thead><tr><th>Zahtev</th><th>Podnosilac</th><th>IT resurs</th><th>Status</th><th>Podnet (UTC)</th></tr></thead>
+<tbody><tr th:each="r : ${items}"><td><a th:href="@{/requests/{id}(id=${r.id})}" th:text="${r.id}"></a></td><td th:text="${r.requester}"></td>
+<td th:text="${r.resource}"></td><td th:text="#{${'status.' + r.status}}"></td><td th:text="${r.submittedAt}"></td></tr></tbody></table>
+<p th:if="${#lists.isEmpty(items)}">Nema zahteva za prikaz.</p></div>
+</body></html>

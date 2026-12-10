@@ -1,10 +1,24 @@
 # IAM Portal — status projekta
 
-Ažurirano: 10. decembar 2026. Završena faza kompletnog workflow-a zahteva za pristup.
+Ažurirano: 10. decembar 2026. Završena faza audit istorije, statistike i funkcionalnog Dashboard-a.
 Java 21, Spring Boot 4.2.0, PostgreSQL 19; modularni monolit sa tri sloja, paket rs.metropolitan.iam.
 Komunikacija, dokumentacija i korisnički interfejs su na srpskom jeziku, latinicom, u UTF-8.
 
-## Implementirano
+## Implementirano u fazi audit/statistika
+- AuditService/AuditLogRepository: pretraga izvršioca i predmeta, filteri aktivnosti,
+  tipa/ID-ja predmeta i UTC perioda, redosled vreme/ID opadajuće, stranice po 20 redova.
+- Audit prikaz je isključivo za čitanje. DTO ne otkriva proizvoljne detalje ili tajne;
+  prikazuje samo poznatu strukturiranu ulogu za dodelu/uklanjanje uloge.
+- StatisticsService/StatisticsRepository: agregacije korisnika, resursa, pet statusa,
+  pristupa, pet najtraženijih resursa, 30 UTC dana i deset poslednjih audit aktivnosti.
+- DashboardService: sopstveni brojači i pet zahteva za svakog aktivnog korisnika;
+  panel podređenih za MANAGER; globalni panel za IAM_ADMIN, IT_SECURITY, AUDITOR;
+  odobreni zahtevi za administratora i tuđi zahtevi za odluku IT bezbednosti.
+- Višestruke uloge kombinuju panele bez dupliranja. Trenutna ovlašćenja i aktivan
+  status proveravaju se u bazi i u servisima, ne samo preko prikaza dugmadi.
+- HTML/CSS grafikoni i kartice, bez nove JavaScript biblioteke. Bez promena workflow pravila.
+
+## Ranije implementirano
 - Sedam tabela, šest JPA entiteta, repozitorijumi i dokumentovan SQL model.
 - Autentifikacija iz baze, BCrypt 12, CSRF, POST odjava i HTTP/metodska autorizacija.
 - Administracija korisnika: pretraga, filteri, kreiranje/izmena, uloge, rukovodilac,
@@ -29,7 +43,20 @@ Komunikacija, dokumentacija i korisnički interfejs su na srpskom jeziku, latini
 - Opcioni dev podaci: pet fiktivnih korisnika i pet simuliranih resursa.
   Novi Nikola i Stefan dobijaju Bojana kao rukovodioca; postojeći odnosi se ne menjaju.
 
-## Rezultati provera
+## Rezultati ove faze
+- Audit etapa: 133 uspešna testa. Završni **clean verify: 141 test, 0 neuspeha,
+  0 grešaka, 0 preskočenih; BUILD SUCCESS**.
+- Testovi proveravaju HTTP i servise, sve uloge, stare sesije, kombinovane uloge,
+  filtriranje/paginaciju, tačne agregate, pet statusa, UTC granice, prazne rezultate,
+  izolaciju tuđih zahteva i pretragu stvarnog REQUEST_REVOKED događaja.
+- Testovi su izvršeni isključivo na 127.0.0.1:55432/iam_test. Testni server je zaustavljen.
+- Sedam tabela potvrđeno i u testnoj i u glavnoj bazi. Migracija 004 dodaje samo
+  idx_requests_submitted; primenjena je u iam_db. Otisci svih redova pre i posle su isti.
+- Trenutna iam_db ima 5 korisnika, 0 resursa, 0 zahteva i 0 audit zapisa; prikazi će
+  zato imati nule dok korisnik ne pokrene opcioni demo profil i izvrši workflow.
+- Postojeći korisnički odnosi i lozinke nisu menjani. Aplikacija nije restartovana.
+
+## Prethodne provere workflow-a
 - Prethodne faze: model 28, autentifikacija/RBAC 71, administracija 95, prevodi 97 testova.
 - Workflow etapa 1: 104; etapa 2: 114; završni **clean verify: 127 uspešnih testova,
   0 neuspeha, 0 grešaka, 0 preskočenih; BUILD SUCCESS**.
@@ -46,6 +73,10 @@ Komunikacija, dokumentacija i korisnički interfejs su na srpskom jeziku, latini
 - Aplikacija na portu 8080 nije restartovana; za nove funkcionalnosti pokrenuti novu verziju.
 
 ## Model baze
+Nova izmena ove faze je samo indeks idx_requests_submitted(submitted_at), zbog opsega
+30 dana nezavisno od statusa. Nema novih tabela ni kolona; detalji su u docs/reporting.adoc.
+
+Promene prethodne workflow faze:
 Tačno sedam tabela: users, roles, user_roles, resources, access_requests, access_grants, audit_logs.
 Dodate su samo decision_note varchar(2000) i revoked_at timestamp with time zone u access_requests.
 Prošireni su CHECK uslovi za REVOKED i audit akciju REQUEST_REVOKED. Nema novih tabela.
@@ -64,14 +95,35 @@ zajedničkim PostgreSQL transakcijskim zaključavanjem. SQL: docs/database/schem
 | 878d5ec | Localize interface and documentation in Serbian Latin |
 | 586ae91 | Implement access request submission and ownership validation |
 | a4b4799 | Implement manager approval and rejection workflow |
-| Završni commit ove faze | Implement access fulfillment and workflow integration tests |
+| b07974f | Implement access fulfillment and workflow integration tests |
+| af56ba0 | Implement searchable audit history and access controls |
+| Završni commit ove faze | Add role-based dashboard and system statistics |
 
 Poslednji red označava commit koji sadrži ovu verziju dokumenta; ID daje
-`git log -1 --oneline feature/access-request-workflow`. Faza se isporučuje spajanjem
-feature/access-request-workflow u develop nakon uspešnih provera. Bez GitHub objavljivanja.
-Ukupno deset smislenih razvojnih commit-a nakon ove faze.
+`git log -1 --oneline feature/audit-statistics`. Faza se isporučuje spajanjem
+feature/audit-statistics u develop nakon uspešnih provera. Bez GitHub objavljivanja.
+Ukupno dvanaest smislenih razvojnih commit-a nakon ove faze.
 
-## Datoteke ove faze
+## Datoteke faze audit/statistika
+Nove datoteke (Java putanje od src/main/java/rs/metropolitan/iam):
+- audit/dto/AuditFilter.java, AuditView.java; audit/web/AuditController.java.
+- reporting/dto/StatisticsView.java, DashboardView.java;
+  reporting/repository/StatisticsRepository.java;
+  reporting/service/StatisticsService.java, DashboardService.java;
+  reporting/web/ReportingController.java; config/TimeConfig.java.
+- templates/audit/list.html, table.html; templates/reporting/fragments.html;
+  templates/statistics.html (u src/main/resources).
+- Testovi reporting/AuditFilterTest.java i ReportingIntegrationTest.java.
+- docs/reporting.adoc i docs/database/004_reporting_index.sql.
+
+Izmenjeno: audit/service/AuditService.java, audit/repository/AuditLogRepository.java,
+security/CurrentUser.java, web/PageController.java, access/model/AccessRequest.java;
+messages.properties, templates/dashboard.html i static/css/portal.css;
+AGENTS.md, PROJECT_STATUS.md, docs/database/schema.sql, docs/security.adoc,
+docs/workflow.adoc, docs/administration.adoc. Postojeće HTTP zaštite /audit i /statistics
+već su odgovarale traženim ulogama i ostale su na snazi.
+
+## Datoteke prethodne workflow faze
 Java putanje su relativne u odnosu na src/main/java/rs/metropolitan/iam.
 
 Nove datoteke:
@@ -92,7 +144,17 @@ Izmenjene datoteke:
 - Testovi: AccessRequestTest, RbacIntegrationTest, DemoDataInitializerTest.
 - AGENTS.md, PROJECT_STATUS.md, docs/security.adoc, docs/database/schema.sql.
 
-## HTTP rute i demonstracija
+## Nove HTTP rute i provera
+- GET /audit: audit pretraga/filteri i paginacija za IAM_ADMIN, IT_SECURITY i AUDITOR.
+- GET /statistics: globalni pokazatelji i grafikoni za iste tri uloge.
+- GET /dashboard: kombinovani paneli prema trenutnim ulogama aktivnog korisnika.
+- POST/PUT/PATCH/DELETE na /audit i /statistics nisu dozvoljeni, ni administratoru.
+- Za ručnu proveru pokrenuti novu verziju aplikacije. Nikola, Filip i Milan mogu
+  otvoriti globalne prikaze; Stefan i Bojan bez dodatne uloge dobijaju zabranu.
+- Detaljni filteri, definicije agregacija, namena indeksa, podaci za demonstraciju
+  i ograničenja opisani su u docs/reporting.adoc.
+
+## HTTP rute workflow-a i demonstracija
 | Metod/ruta | Namena |
 |---|---|
 | GET /resources | Katalog aktivnih resursa i veza Zatraži pristup |
@@ -117,20 +179,16 @@ Detaljna uputstva, odbijanje, povlačenje, promenljive okruženja i migracije: d
 ## Poznata ograničenja i sledeći zadaci
 - Realizacija je simulacija; nema spoljnih integracija ni ukidanja već dodeljenih prava.
 - Nema dvostepenog odobravanja: dovoljna je odluka nadležnog rukovodioca ili IT bezbednosti.
-- Nema kompletnog prikaza audit istorije, statistike, 2FA, ograničenja učestalosti
-  prijava niti samostalnog resetovanja lozinke.
+- Nema 2FA, ograničenja učestalosti prijava niti samostalnog resetovanja lozinke.
 - Sesije se ne poništavaju globalno; servisi proveravaju trenutno stanje baze.
-  Nova prijava može biti potrebna za tek dodeljenu ulogu; početna stranica koristi uloge iz sesije.
+  Nova prijava može biti potrebna za tek dodeljenu ulogu zbog HTTP zaštite; početna stranica proverava uloge iz baze.
 - Zajednička zaključavanja daju jednostavnu zaštitu, ali serijalizuju upise i ograničavaju propusnost.
 - Direktni SQL može zaobići servisna pravila; nema okidača za poslovni workflow.
 - Već odobrene odluke ostaju istorijske i posle promene rukovodioca.
 - Stare administratorske forme nemaju optimističku zaštitu običnih izmena; zahtevi imaju @Version.
-- Sledeća faza: pregled audit istorije, statistika i dopuna dokumentacije za odbranu.
+- Audit details prikazuje samo poznat strukturirani format, ne proizvoljan slobodan tekst.
+- Izvršilac se prikazuje sa trenutnim korisničkim imenom; nema istorije starih imena.
+- Nema izvoza ni automatskog osvežavanja izveštaja; dnevni grafikon prikazuje fiksnih 30 UTC dana.
+- Sledeća faza: vizuelno unapređenje i dopuna dokumentacije za odbranu.
 
 Ažurirati ovaj dokument nakon svake završene razvojne faze.
-
-## Audit i statistika — etapa 1
-Audit istorija je implementirana na /audit, sa serverskom paginacijom, filterima,
-sortiranjem i proverom trenutnih ovlašćenja. Detalji izlaze samo kroz bezbedan DTO.
-Izolovani clean verify: 133 uspešna testa, sedam tabela. Dokumentacija: docs/reporting.adoc.
-Grana: feature/audit-statistics. Statistika i novi Dashboard slede u drugoj etapi.

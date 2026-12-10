@@ -63,3 +63,12 @@ smislenih commit-a tokom celog razvoja. Spajati tek nakon uspešnih provera.
 Bez GitHub objavljivanja dok korisnik to ne zatraži.
 Posle svake završene razvojne faze ažurirati PROJECT_STATUS.md: funkcionalnosti,
 provere, istorija, ograničenja i sledeći zadaci. Ne navoditi neizvršene testove.
+
+## Audit pregled i izveštaji
+Audit UI je isključivo za čitanje; nema izmena ili brisanja, ni za administratora.
+Audit istorija i globalna statistika zahtevaju aktivnu IAM_ADMIN, IT_SECURITY ili
+AUDITOR ulogu i na HTTP i servisnom nivou. Dashboard proverava trenutni status/uloge.
+Ne prosleđivati proizvoljan audit details u DTO/UI: dozvoljeni su samo poznati
+strukturirani podaci bez tajni. Agregacije izvršavati u bazi, uz ograničene liste
+rezultata. Vremenski filteri i dnevne statistike koriste UTC; poslednjih 30 dana
+obuhvata danas i prethodnih 29 dana. Ne menjati workflow radi izveštavanja.

@@ -120,12 +120,10 @@ servisnu autorizaciju, konkurentne upise i rollback pri neuspehu audita.
 
 == Ograničenja
 
-Nema workflow servisa za zahteve, odobravanje ili realizaciju.
-Zaštita vlasništva/podređenosti zahteva i zabrana samoodobravanja ostaju
-naredna faza. Ne postoje audit pregled, statistika ili produkcione integracije.
+Workflow, vlasništvo, podređenost i zabrana sopstvenih odluka implementirani su i opisani u docs/workflow.adoc. Audit pregled i statistika opisani su u docs/reporting.adoc. Produkcione integracije ne postoje.
 Postojeće sesije nisu globalno poništene posle resetovanja lozinke/deaktivacije;
 novi administrativni i kataloški servisi proveravaju trenutno stanje baze.
-Ime/uloge prikazani na Dashboard-u osvežavaju se novom prijavom.
+Ime i uloge prikazani na Dashboard-u čitaju se iz trenutnog stanja baze.
 Audit nije zaštićen od direktnog SQL-a korisnika koji ima privilegije vlasnika baze.
 Nema optimističkog konflikta za dve forme otvorene pre izmene: kasniji validan
 upis može prepisati ranije podatke, ali ne može zaobići administratorska
