@@ -59,16 +59,21 @@ CREATE TABLE access_requests (
     resource_id bigint NOT NULL,
     justification varchar(2000) NOT NULL,
     status varchar(20) NOT NULL
-        CHECK (status IN ('SUBMITTED', 'APPROVED', 'REJECTED', 'COMPLETED')),
+        CHECK (status IN ('SUBMITTED', 'APPROVED', 'REJECTED', 'COMPLETED', 'REVOKED')),
     submitted_at timestamp(6) with time zone NOT NULL,
     decided_by_id bigint,
     decided_at timestamp(6) with time zone,
+    decision_note varchar(2000),
+    revoked_at timestamp(6) with time zone,
     CONSTRAINT ck_requests_state CHECK (
         length(trim(justification)) > 0 AND (
-            (status = 'SUBMITTED' AND decided_by_id IS NULL AND decided_at IS NULL)
+            (status = 'SUBMITTED' AND decided_by_id IS NULL AND decided_at IS NULL AND revoked_at IS NULL)
             OR
             (status IN ('APPROVED', 'REJECTED', 'COMPLETED')
-                AND decided_by_id IS NOT NULL AND decided_at IS NOT NULL)
+                AND decided_by_id IS NOT NULL AND decided_at IS NOT NULL AND revoked_at IS NULL)
+            OR (status = 'REVOKED' AND revoked_at IS NOT NULL AND
+                ((decided_by_id IS NULL AND decided_at IS NULL) OR
+                 (decided_by_id IS NOT NULL AND decided_at IS NOT NULL)))
         )
     ),
     CONSTRAINT fk_requests_requester FOREIGN KEY (requester_id) REFERENCES users(id),
@@ -93,7 +98,7 @@ CREATE TABLE audit_logs (
         'USER_CREATED', 'USER_UPDATED', 'USER_ACTIVATED', 'USER_DEACTIVATED',
         'ROLE_ASSIGNED', 'ROLE_REMOVED', 'MANAGER_ASSIGNED', 'PASSWORD_RESET',
         'RESOURCE_CREATED', 'RESOURCE_UPDATED', 'RESOURCE_ACTIVATED', 'RESOURCE_DEACTIVATED',
-        'REQUEST_SUBMITTED', 'REQUEST_APPROVED', 'REQUEST_REJECTED', 'ACCESS_GRANTED'
+        'REQUEST_SUBMITTED', 'REQUEST_APPROVED', 'REQUEST_REJECTED', 'REQUEST_REVOKED', 'ACCESS_GRANTED'
     )),
     occurred_at timestamp(6) with time zone NOT NULL,
     subject_type varchar(30) NOT NULL

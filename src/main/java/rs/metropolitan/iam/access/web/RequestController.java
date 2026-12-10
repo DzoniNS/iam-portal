@@ -52,6 +52,37 @@ public class RequestController {
         return "requests/details";
     }
 
+    @GetMapping("/manager/requests")
+    String subordinates(@RequestParam(defaultValue = "") String q, @RequestParam(required = false) RequestStatus status,
+                        @RequestParam(defaultValue = "0") int page, Model model) {
+        model.addAttribute("requests", service.subordinates(q, status, page));
+        filters(model, "Zahtevi podređenih", q, status, "/manager/requests");
+        return "requests/list";
+    }
+
+    @GetMapping("/requests/all")
+    String all(@RequestParam(defaultValue = "") String q, @RequestParam(required = false) RequestStatus status,
+               @RequestParam(defaultValue = "0") int page, Model model) {
+        model.addAttribute("requests", service.all(q, status, page));
+        filters(model, "Svi zahtevi", q, status, "/requests/all");
+        return "requests/list";
+    }
+
+    @PostMapping("/requests/{id}/approve")
+    String approve(@PathVariable Long id, @RequestParam(defaultValue = "") String note) {
+        service.decide(id, true, note); return "redirect:/requests/" + id;
+    }
+
+    @PostMapping("/requests/{id}/reject")
+    String reject(@PathVariable Long id, @RequestParam(defaultValue = "") String note) {
+        service.decide(id, false, note); return "redirect:/requests/" + id;
+    }
+
+    @PostMapping("/requests/{id}/revoke")
+    String revoke(@PathVariable Long id) {
+        service.revoke(id); return "redirect:/requests/" + id;
+    }
+
     private void filters(Model model, String title, String q, RequestStatus status, String path) {
         model.addAttribute("title", title); model.addAttribute("q", q); model.addAttribute("status", status);
         model.addAttribute("statuses", RequestStatus.values()); model.addAttribute("path", path);

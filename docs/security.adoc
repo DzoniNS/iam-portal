@@ -35,7 +35,7 @@ CSRF zaštita nije isključena. Podrazumevana zaštita od session fixation ostaj
 |GET |/requests/mine, /requests/mine/** |Prijavljen korisnik
 |POST |/requests |Prijavljen korisnik
 |GET |/manager/requests, /manager/requests/** |MANAGER
-|POST |/requests/{id}/approve, /requests/{id}/reject |MANAGER
+|POST |/requests/{id}/approve, /requests/{id}/reject |MANAGER ili IT_SECURITY
 |POST |/requests/{id}/complete |IAM_ADMIN
 |Sve, uz CSRF za izmene |/admin/users/**, /admin/resources/** |IAM_ADMIN
 |GET |/requests/all/**, /audit/**, /statistics/** |IAM_ADMIN, IT_SECURITY ili AUDITOR
@@ -43,24 +43,23 @@ CSRF zaštita nije isključena. Podrazumevana zaštita od session fixation ostaj
 |===
 
 Osnovne putanje bez završne kose crte takođe su obuhvaćene.
-IT_SECURITY i AUDITOR daju samo pravo pregleda zajedničkih podataka.
+IT_SECURITY može odlučivati o svim tuđim podnetim zahtevima. AUDITOR daje samo pravo pregleda tuđih zahteva.
 Kao i svi prijavljeni korisnici, mogu podnositi sopstvene zahteve.
 Više uloga kombinuje dozvole: MANAGER + AUDITOR može pregledati sve i pristupiti
 rutama za odlučivanje, ali ne dobija IAM_ADMIN privilegije.
-IAM_ADMIN bez MANAGER uloge ne dobija pravo odlučivanja.
+IAM_ADMIN bez MANAGER ili IT_SECURITY uloge ne dobija pravo odlučivanja.
 
-Workflow HTTP rute zahteva su rezervisane pravilima, ali njihovi kontroleri još ne postoje.
-Administracija korisnika/resursa i aktivni katalog /resources sada imaju kontrolere i servise.
-Dozvoljen zahtev zato trenutno može dobiti 404. U RBAC testovima postoje
-isključivo test-kontroleri koji vraćaju 200, kako 404 ne bi prikrio grešku u autorizaciji.
-U aplikacionom JAR-u ti test-kontroleri ne postoje.
+Workflow kontroleri i servisi proveravaju prava nad konkretnim zahtevom. Detaljan
+opis ruta i poslovnih pravila nalazi se u docs/workflow.adoc.
+RBAC testovi koriste odvojene probne kontrolere; integracioni testovi proveravaju
+stvarne kontrolere, servise i prikaze.
 
 == Zaštita poslovnih metoda i preostala pravila
 
 @EnableMethodSecurity je uključen. Pripremljene su anotacije:
 
 * @CanUseOwnRequests: prijavljen korisnik.
-* @CanDecideRequests: MANAGER.
+* @CanDecideRequests: MANAGER ili IT_SECURITY.
 * @CanAdminister: IAM_ADMIN.
 * @CanReadAll: IAM_ADMIN, IT_SECURITY ili AUDITOR.
 
@@ -68,17 +67,13 @@ Anotacije su testirane na Spring-managed test-beanovima.
 Zaštita se primenjuje na pozive kroz Spring proxy; ne na self-invocation.
 
 Ove anotacije kontrolišu samo uloge. Novi administrativni servisi dodatno proveravaju aktuelnog korisnika iz baze.
-Pri izradi workflow servisa obavezno dodati:
-
-* Proveru da zahtev pripada prijavljenom korisniku za sopstveni pregled.
-* Proveru da je podnosilac direktno podređen prijavljenom rukovodiocu.
-* Zabranu odlučivanja o sopstvenom zahtevu, čak i uz više uloga.
-* Transakcijsko realizovanje samo odobrenog zahteva i kreiranje jednog granta.
-  Model već čuva prelaze statusa i jedinstvenost granta; servis još ne postoji.
+RequestService sprovodi vlasništvo, podređenost, zabranu sopstvenih odluka i
+provere prelaza statusa. Ovlašćenja se ponovo čitaju iz baze. Sve poslovne promene
+i audit zapisi su u istoj transakciji.
 
 Promena uloga ili deaktivacija naloga ne prekida već postojeću sesiju.
 Nova prijava učitava aktuelno stanje iz baze. Trenutno nema trenutne revokacije sesija,
-resetovanja lozinki, rate limiting-a, 2FA niti audit zapisa za prijavu/odjavu.
+samostalnog resetovanja lozinki, rate limiting-a, 2FA niti audit zapisa za prijavu/odjavu.
 To nisu implementirane produkcione funkcionalnosti.
 
 == Opcioni demonstracioni podaci

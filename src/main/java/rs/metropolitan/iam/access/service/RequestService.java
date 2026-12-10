@@ -76,8 +76,61 @@ public class RequestService {
     public RequestView get(Long id) {
         User actor = current.active();
         AccessRequest request = find(id);
-        if (!same(actor, request.getRequester())) deny();
+        if (!same(actor, request.getRequester()) && !reader(actor) && !subordinate(actor, request)) deny();
         return view(request);
+    }
+
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('MANAGER')")
+    public Page<RequestView> subordinates(String q, RequestStatus status, int page) {
+        User actor = current.active();
+        if (!has(actor, RoleName.MANAGER)) deny();
+        return search(null, actor.getId(), q, status, page);
+    }
+
+    @CanReadAll
+    public Page<RequestView> all(String q, RequestStatus status, int page) {
+        if (!reader(current.active())) deny();
+        return search(null, null, q, status, page);
+    }
+
+    @CanDecideRequests
+    @Transactional
+    public void decide(Long id, boolean approved, String note) {
+        lock();
+        User actor = current.active();
+        AccessRequest request = find(id);
+        if (!decisionAllowed(actor, request)) deny();
+        if (request.getStatus() != RequestStatus.SUBMITTED) {
+            throw new BusinessException("Odluka je moguća samo za podnet zahtev.");
+        }
+        if ((!approved && (note == null || note.isBlank())) || (note != null && note.length() > 2000)) {
+            throw new BusinessException("Odbijanje zahteva obrazloženje; dozvoljeno je najviše 2000 znakova.");
+        }
+        if (approved) request.approve(actor, note); else request.reject(actor, note);
+        audit.request(actor, approved ? AuditAction.REQUEST_APPROVED : AuditAction.REQUEST_REJECTED, id);
+    }
+
+    @Transactional
+    public void revoke(Long id) {
+        lock();
+        User actor = current.active();
+        AccessRequest request = find(id);
+        if (!same(actor, request.getRequester())) deny();
+        if (request.getStatus() != RequestStatus.SUBMITTED && request.getStatus() != RequestStatus.APPROVED) {
+            throw new BusinessException("Možete povući samo podnet ili odobren zahtev pre realizacije.");
+        }
+        request.revoke();
+        audit.request(actor, AuditAction.REQUEST_REVOKED, id);
+    }
+
+    private boolean reader(User actor) {
+        return has(actor, RoleName.IAM_ADMIN) || has(actor, RoleName.IT_SECURITY) || has(actor, RoleName.AUDITOR);
+    }
+    private boolean subordinate(User actor, AccessRequest request) {
+        return has(actor, RoleName.MANAGER) && same(actor, request.getRequester().getManager());
+    }
+    private boolean decisionAllowed(User actor, AccessRequest request) {
+        return !same(actor, request.getRequester()) && (has(actor, RoleName.IT_SECURITY) || subordinate(actor, request));
     }
 
     private Page<RequestView> search(Long owner, Long manager, String q, RequestStatus status, int page) {
@@ -91,9 +144,12 @@ public class RequestService {
     }
 
     private RequestView view(AccessRequest r) {
+        User actor = current.active();
         return new RequestView(r.getId(), r.getRequester().getUsername(), r.getResource().getName(),
             r.getJustification(), r.getStatus(), r.getSubmittedAt(),
-            r.getDecidedBy() == null ? null : r.getDecidedBy().getUsername(), r.getDecidedAt());
+            r.getDecidedBy() == null ? null : r.getDecidedBy().getUsername(), r.getDecidedAt(),
+            r.getDecisionNote(), r.getRevokedAt(), r.getStatus() == RequestStatus.SUBMITTED && decisionAllowed(actor, r),
+            same(actor, r.getRequester()) && (r.getStatus() == RequestStatus.SUBMITTED || r.getStatus() == RequestStatus.APPROVED));
     }
 
     // Same lock order as administrative mutations: user state first, then resources.

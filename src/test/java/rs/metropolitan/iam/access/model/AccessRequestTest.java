@@ -40,7 +40,7 @@ class AccessRequestTest {
     @Test
     void rejectionRecordsActorAndTimeAndCannotBeGranted() {
         AccessRequest request = request();
-        request.reject(manager);
+        request.reject(manager, "Test rejection");
         assertEquals(RequestStatus.REJECTED, request.getStatus());
         assertSame(manager, request.getDecidedBy());
         assertNotNull(request.getDecidedAt());
@@ -61,7 +61,7 @@ class AccessRequestTest {
         assertEquals(decisionTime, request.getDecidedAt());
         assertNotNull(grant.getGrantedAt());
         assertThrows(IllegalStateException.class, () -> new AccessGrant(request, manager));
-        assertThrows(IllegalStateException.class, () -> request.reject(manager));
+        assertThrows(IllegalStateException.class, () -> request.reject(manager, "Test rejection"));
     }
 
     @Test
@@ -77,5 +77,21 @@ class AccessRequestTest {
     @Test
     void userCannotBeOwnManager() {
         assertThrows(IllegalArgumentException.class, () -> employee.assignManager(employee));
+    }
+
+    @Test void rejectionRequiresReasonAndSelfDecisionIsForbidden() {
+        var r = request();
+        assertThrows(IllegalArgumentException.class, () -> r.reject(manager, " "));
+        assertThrows(IllegalArgumentException.class, () -> r.approve(employee));
+        assertEquals(RequestStatus.SUBMITTED, r.getStatus());
+    }
+
+    @Test void withdrawalPreservesHistoryAndBlocksFulfillment() {
+        var r = request(); r.approve(manager); var decidedAt = r.getDecidedAt();
+        r.revoke();
+        assertEquals(RequestStatus.REVOKED, r.getStatus());
+        assertEquals(decidedAt, r.getDecidedAt()); assertNotNull(r.getRevokedAt());
+        assertThrows(IllegalStateException.class, () -> new AccessGrant(r, manager));
+        assertThrows(IllegalStateException.class, r::revoke);
     }
 }

@@ -16,7 +16,7 @@ public class OperationExceptionHandler {
         return "operation-error";
     }
 
-    @ExceptionHandler(DataIntegrityViolationException.class)
+    @ExceptionHandler({DataIntegrityViolationException.class, org.springframework.dao.OptimisticLockingFailureException.class})
     @ResponseStatus(HttpStatus.CONFLICT)
     String conflict(Model model) {
         // Do not expose SQL, hashes or rejected values from a database exception.

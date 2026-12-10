@@ -88,6 +88,99 @@ class WorkflowIntegrationTest extends rs.metropolitan.iam.IsolatedPostgresTest {
     }
     int count(String table) { return jdbc.queryForObject("select count(*) from " + table, Integer.class); }
 
+    @Test void managerApprovalRecordsDecisionAndAudit() {
+        Long id = service.submit(form()); login("manager");
+        assertEquals(1, service.subordinates("employee", RequestStatus.SUBMITTED, 0).getTotalElements());
+        assertTrue(service.get(id).canDecide());
+        service.decide(id, true, "Potreban pristup.");
+        var result = service.get(id);
+        assertEquals(RequestStatus.APPROVED, result.status());
+        assertEquals("manager", result.decidedBy()); assertNotNull(result.decidedAt());
+        assertEquals("Potreban pristup.", result.decisionNote());
+        assertThrows(BusinessException.class, () -> service.decide(id, false, "Kasna odluka"));
+        assertEquals(1, jdbc.queryForObject("select count(*) from audit_logs where action='REQUEST_APPROVED'", Integer.class));
+    }
+    @Test void rejectionNeedsReasonAndAllowsResubmission() {
+        Long id = service.submit(form()); login("manager");
+        assertThrows(BusinessException.class, () -> service.decide(id, false, "  "));
+        assertThrows(BusinessException.class, () -> service.decide(id, true, "x".repeat(2001)));
+        assertEquals(RequestStatus.SUBMITTED, service.get(id).status());
+        service.decide(id, false, "Nije potreban za zadatak.");
+        assertEquals(RequestStatus.REJECTED, service.get(id).status());
+        login("employee"); assertNotEquals(id, service.submit(form()));
+    }
+    @Test void currentHierarchyAndCurrentRolesAreRequired() {
+        Long id = service.submit(form()); login("manager");
+        tx.executeWithoutResult(s -> users.findById(employeeId).orElseThrow().assignManager(null));
+        assertTrue(service.subordinates("", null, 0).isEmpty());
+        assertThrows(AccessDeniedException.class, () -> service.get(id));
+        assertThrows(AccessDeniedException.class, () -> service.decide(id, true, ""));
+        tx.executeWithoutResult(s -> {
+            users.findById(employeeId).orElseThrow().assignManager(users.findById(managerId).orElseThrow());
+            users.findById(managerId).orElseThrow().replaceRoles(Set.of());
+        });
+        assertThrows(AccessDeniedException.class, () -> service.decide(id, true, ""));
+        assertThrows(AccessDeniedException.class, () -> service.subordinates("", null, 0));
+    }
+    @Test void securityDecidesUnrelatedRequestsButAuditorCannot() {
+        Long id = service.submit(form()); login("auditor");
+        assertEquals(1, service.all("employee", null, 0).getTotalElements());
+        assertFalse(service.get(id).canDecide());
+        assertThrows(AccessDeniedException.class, () -> service.decide(id, true, ""));
+        assertThrows(AccessDeniedException.class, () -> service.revoke(id));
+        login("security"); service.decide(id, false, "Bezbednosno obrazloženje.");
+        assertEquals("security", service.get(id).decidedBy());
+        assertEquals(RequestStatus.REJECTED, service.get(id).status());
+    }
+    @Test void multipleRolesNeverAllowSelfDecision() {
+        tx.executeWithoutResult(s -> {
+            var u = users.findById(employeeId).orElseThrow();
+            u.addRole(roles.findByName(RoleName.MANAGER).orElseThrow());
+            u.addRole(roles.findByName(RoleName.IT_SECURITY).orElseThrow());
+            u.addRole(roles.findByName(RoleName.IAM_ADMIN).orElseThrow());
+        });
+        login("employee"); Long id = service.submit(form());
+        assertThrows(AccessDeniedException.class, () -> service.decide(id, true, ""));
+        assertThrows(AccessDeniedException.class, () -> service.decide(id, false, "Samostalno odbijanje"));
+        assertFalse(service.get(id).canDecide());
+    }
+    @Test void withdrawalPreservesApprovalAndAllowsResubmission() {
+        Long id = service.submit(form()); login("manager"); service.decide(id, true, "Odobrenje");
+        assertThrows(AccessDeniedException.class, () -> service.revoke(id));
+        login("employee"); service.revoke(id);
+        assertEquals(RequestStatus.REVOKED, service.get(id).status());
+        assertEquals("manager", service.get(id).decidedBy()); assertNotNull(service.get(id).revokedAt());
+        assertThrows(BusinessException.class, () -> service.revoke(id));
+        assertNotEquals(id, service.submit(form()));
+        assertEquals(1, jdbc.queryForObject("select count(*) from audit_logs where action='REQUEST_REVOKED'", Integer.class));
+    }
+    @Test void decisionRollsBackWithAuditFailure() {
+        Long id = service.submit(form()); login("manager");
+        AuditService target = org.springframework.test.util.AopTestUtils.getUltimateTargetObject(audit);
+        doThrow(new IllegalStateException("Synthetic audit failure")).when(target).request(any(), eq(AuditAction.REQUEST_APPROVED), eq(id));
+        assertThrows(IllegalStateException.class, () -> service.decide(id, true, ""));
+        assertEquals(RequestStatus.SUBMITTED, service.get(id).status());
+        assertNull(service.get(id).decidedAt()); assertEquals(1, count("audit_logs"));
+    }
+    @Test void realDecisionRoutesAndRoleRestrictions() throws Exception {
+        Long id = service.submit(form());
+        mvc.perform(get("/manager/requests").with(authentication(auth("manager")))).andExpect(status().isOk());
+        mvc.perform(get("/requests/all").with(authentication(auth("security")))).andExpect(status().isOk());
+        mvc.perform(get("/requests/all").with(authentication(auth("employee")))).andExpect(status().isForbidden());
+        mvc.perform(get("/requests/" + id).with(authentication(auth("manager"))))
+            .andExpect(status().isOk()).andExpect(content().string(containsString("Odobri zahtev")));
+        for (String action : List.of("approve", "reject", "revoke")) {
+            mvc.perform(post("/requests/" + id + "/" + action).with(authentication(auth("security"))))
+                .andExpect(status().isForbidden());
+        }
+        mvc.perform(post("/requests/" + id + "/approve").with(authentication(auth("auditor"))).with(csrf()))
+            .andExpect(status().isForbidden());
+        mvc.perform(post("/requests/" + id + "/approve").with(authentication(auth("security"))).with(csrf()))
+            .andExpect(status().is3xxRedirection());
+        mvc.perform(post("/requests/" + id + "/revoke").with(authentication(auth("employee"))).with(csrf()))
+            .andExpect(status().is3xxRedirection());
+    }
+
     @Test void submissionOwnershipSearchAndAudit() {
         Long id = service.submit(form());
         assertEquals(RequestStatus.SUBMITTED, service.get(id).status());

@@ -62,7 +62,7 @@ class RbacIntegrationTest extends rs.metropolitan.iam.IsolatedPostgresTest {
             .andExpect(status().is(manager ? 200 : 403));
         for (String path : new String[]{"/requests/1/approve", "/requests/1/reject"}) {
             mvc.perform(post(path).with(user("probe").roles(role.name())).with(csrf()))
-                .andExpect(status().is(manager ? 200 : 403));
+                .andExpect(status().is(manager || role == RoleName.IT_SECURITY ? 200 : 403));
         }
         mvc.perform(post("/requests/1/complete").with(user("probe").roles(role.name())).with(csrf()))
             .andExpect(status().is(admin ? 200 : 403));
@@ -152,10 +152,10 @@ class RbacIntegrationTest extends rs.metropolitan.iam.IsolatedPostgresTest {
 
     @Test
     @WithMockUser(roles = {"IT_SECURITY", "AUDITOR"})
-    void methodSecurityKeepsReadOnlyRolesReadOnly() {
+    void securityCanDecideButCannotAdminister() {
         assertEquals("ok", methods.readAll());
         assertThrows(AccessDeniedException.class, () -> methods.administer());
-        assertThrows(AccessDeniedException.class, () -> methods.decide());
+        assertEquals("ok", methods.decide());
     }
 
     @Test

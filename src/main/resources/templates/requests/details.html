@@ -6,5 +6,16 @@
 <dt>Podnosilac</dt><dd th:text="${request.requester}"></dd><dt>IT resurs</dt><dd th:text="${request.resource}"></dd>
 <dt>Status</dt><dd th:text="#{${'status.' + request.status}}"></dd><dt>Poslovno obrazloženje</dt><dd th:text="${request.justification}"></dd>
 <dt>Podnet (UTC)</dt><dd th:text="${request.submittedAt}"></dd><dt>Donosilac odluke</dt><dd th:text="${request.decidedBy}"></dd>
-<dt>Vreme odluke (UTC)</dt><dd th:text="${request.decidedAt}"></dd></dl>
+<dt>Vreme odluke (UTC)</dt><dd th:text="${request.decidedAt}"></dd>
+<dt>Obrazloženje odluke</dt><dd th:text="${request.decisionNote}"></dd>
+<dt>Povučen (UTC)</dt><dd th:text="${request.revokedAt}"></dd></dl>
+<div th:if="${request.canDecide}">
+<form method="post" th:action="@{/requests/{id}/approve(id=${request.id})}">
+<label for="approvalNote">Napomena uz odobrenje (opciono)</label><textarea id="approvalNote" name="note" maxlength="2000"></textarea>
+<button type="submit">Odobri zahtev</button></form>
+<form method="post" th:action="@{/requests/{id}/reject(id=${request.id})}">
+<label for="rejectionNote">Obrazloženje odbijanja</label><textarea id="rejectionNote" name="note" maxlength="2000" required></textarea>
+<button type="submit">Odbij zahtev</button></form></div>
+<form th:if="${request.canRevoke}" method="post" th:action="@{/requests/{id}/revoke(id=${request.id})}">
+<button type="submit">Povuci zahtev</button></form>
 </main></body></html>

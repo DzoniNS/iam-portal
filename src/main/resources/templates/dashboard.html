@@ -16,6 +16,9 @@
     <nav aria-label="Funkcionalnosti">
         <p><a th:href="@{/resources}">Katalog aktivnih resursa</a></p>
         <p><a th:href="@{/requests/new}">Novi zahtev</a> · <a th:href="@{/requests/mine}">Moji zahtevi</a></p>
+        <p th:if="${roles.contains('MANAGER')}"><a th:href="@{/manager/requests}">Zahtevi podređenih</a></p>
+        <p th:if="${roles.contains('IAM_ADMIN') or roles.contains('IT_SECURITY') or roles.contains('AUDITOR')}">
+            <a th:href="@{/requests/all}">Svi zahtevi</a></p>
         <div th:if="${roles.contains('IAM_ADMIN')}">
             <p><a th:href="@{/admin/users}">Upravljanje korisnicima</a></p>
             <p><a th:href="@{/admin/resources}">Upravljanje resursima</a></p>

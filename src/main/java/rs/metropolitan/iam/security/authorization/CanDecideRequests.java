@@ -3,9 +3,9 @@ package rs.metropolitan.iam.security.authorization;
 import java.lang.annotation.*;
 import org.springframework.security.access.prepost.PreAuthorize;
 
-/** Coarse role gate only. Future services must verify subordinate ownership and forbid self-approval. */
+/** Role gate; RequestService also checks current roles, hierarchy and self decisions. */
 @Target({ElementType.METHOD, ElementType.TYPE})
 @Retention(RetentionPolicy.RUNTIME)
 @Documented
-@PreAuthorize("hasRole('MANAGER')")
+@PreAuthorize("hasAnyRole('MANAGER', 'IT_SECURITY')")
 public @interface CanDecideRequests {}

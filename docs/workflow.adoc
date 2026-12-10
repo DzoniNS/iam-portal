@@ -20,3 +20,27 @@ zahteve i promene rukovodioca, uloge ili aktivnog statusa. Zaključavanja traju
 do završetka transakcije. Audit i poslovni upis pripadaju istoj transakciji.
 Ovo je jednostavno rešenje za studentski projekat; ograničava propusnost upisa.
 Direktni SQL koji ne poštuje protokol zaključavanja može zaobići servisna pravila.
+
+== Odlučivanje i povlačenje
+MANAGER vidi `/manager/requests` i odlučuje samo o zahtevima neposredno podređenih.
+IT_SECURITY vidi `/requests/all` i može odlučivati o svim tuđim zahtevima.
+IAM_ADMIN i AUDITOR mogu pregledati sve zahteve, ali same te uloge ne daju
+pravo odlučivanja. Kombinacija uloga ne dozvoljava odluku o sopstvenom zahtevu.
+Odnos podređenosti i uloge proveravaju se iz trenutnog stanja baze.
+
+POST `/requests/{id}/approve` i `/requests/{id}/reject` važe samo za SUBMITTED.
+Odbijanje zahteva neprazno obrazloženje do 2000 znakova; napomena uz odobrenje je
+opciona, a podrazumevani tekst je „Odobreno.“. Čuvaju se donosilac i vreme odluke.
+
+POST `/requests/{id}/revoke` dozvoljen je samo aktivnom podnosiocu za SUBMITTED
+ili APPROVED zahtev. REVOKED je konačno stanje tog zahteva; novi zahtev je dozvoljen.
+Povlačenje ne briše prethodnu odluku. Ne predstavlja ukidanje već dodeljenog pristupa.
+Audit beleži i povlačenje (REQUEST_REVOKED).
+
+== Promene šeme
+Migracija `docs/database/003_access_request_workflow.sql` dodaje decision_note
+(obrazloženje odluke) i revoked_at (vreme povlačenja) u access_requests i proširuje
+CHECK ograničenja za REVOKED i REQUEST_REVOKED. Broj tabela ostaje sedam.
+Stare odluke ostaju netaknute i mogu imati praznu napomenu; novi servis je upisuje.
+Migraciju primeniti pre pokretanja nove verzije; ddl-auto=update ne zamenjuje
+pouzdano postojeća CHECK ograničenja. Ne pokretati schema.sql nad postojećom bazom.

@@ -24,15 +24,17 @@ Bez novih frontend framework-a i nepotrebnih biblioteka.
 ## Model i poslovna pravila
 Tačno sedam tabela: users, roles, user_roles, resources, access_requests,
 access_grants, audit_logs. Uloge: EMPLOYEE, MANAGER, IAM_ADMIN, IT_SECURITY, AUDITOR.
-Zahtevi: SUBMITTED, APPROVED, REJECTED, COMPLETED; obavezno obrazloženje,
+Zahtevi: SUBMITTED, APPROVED, REJECTED, COMPLETED, REVOKED; obavezno obrazloženje,
 donosilac i vreme odluke; samo odobren zahtev može biti realizovan;
 najviše jedan grant po zahtevu. Korisnici imaju više uloga i opcionog rukovodioca.
 Bez sopstvenog rukovodioca i ciklusa. Korisnike/resurse deaktivirati, ne brisati.
 Samo IAM_ADMIN administrira korisnike i resurse. Bez samodeaktivacije,
 uklanjanja sopstvene IAM_ADMIN uloge ili gubitka poslednjeg aktivnog administratora.
 Audit i poslovna izmena moraju biti u istoj transakciji.
-Kontrola vlasništva zahteva, podređenosti i zabrana samoodobravanja pripadaju
-budućim poslovnim servisima; ne predstavljati ih kao završene.
+RequestService proverava vlasništvo, trenutna ovlašćenja i neposrednu podređenost.
+MANAGER odlučuje o podređenima; IT_SECURITY o svim tuđim zahtevima. Niko ne odlučuje
+o sopstvenom zahtevu. AUDITOR je samo čitalac tuđih zahteva. Podnosilac može povući
+SUBMITTED ili APPROVED zahtev pre realizacije, uz očuvanje prethodne odluke.
 
 ## Bezbednost
 Autorizacija na HTTP i servisnom nivou; za osetljive servise proveriti aktuelni

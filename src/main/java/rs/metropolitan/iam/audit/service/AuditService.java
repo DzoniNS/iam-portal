@@ -28,7 +28,8 @@ public class AuditService {
     @org.springframework.security.access.prepost.PreAuthorize("isAuthenticated()")
     public void request(User actor, AuditAction action, Long requestId) {
         if (action != AuditAction.REQUEST_SUBMITTED && action != AuditAction.REQUEST_APPROVED
-                && action != AuditAction.REQUEST_REJECTED && action != AuditAction.ACCESS_GRANTED) {
+                && action != AuditAction.REQUEST_REJECTED && action != AuditAction.REQUEST_REVOKED
+                && action != AuditAction.ACCESS_GRANTED) {
             throw new IllegalArgumentException("Unsupported request audit action");
         }
         logs.save(new AuditLog(actor, action, AuditSubjectType.ACCESS_REQUEST, requestId, null));

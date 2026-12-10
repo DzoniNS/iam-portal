@@ -117,3 +117,8 @@ Ažurirati ovaj dokument nakon svake završene razvojne faze.
 Podnošenje, pregled sopstvenih zahteva, vlasništvo, validacija i audit su implementirani.
 Izolovani clean verify: 104 uspešna testa, sedam tabela. Odlučivanje i realizacija su naredne etape iste faze.
 Grana: feature/access-request-workflow. Dokumentacija: docs/workflow.adoc.
+
+## Razvoj workflow-a — etapa 2
+Odobravanje/odbijanje, trenutna podređenost, IT_SECURITY odluke, zabrana sopstvenih
+odluka, povlačenje i pregled svih zahteva su implementirani. Migracija 003 dodaje
+dve kolone i proširuje CHECK ograničenja. Izolovani clean verify: 114 uspešnih testova, sedam tabela.
