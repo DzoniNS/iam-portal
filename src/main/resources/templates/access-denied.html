@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="sr-Latn" xmlns:th="http://www.thymeleaf.org">
+<html lang="sr-Latn" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout/shell :: page('Pristup nije dozvoljen', ~{::main})}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -7,7 +7,7 @@
     <link rel="stylesheet" th:href="@{/css/portal.css}">
 </head>
 <body>
-<main class="card">
+<main id="main-content" tabindex="-1" class="page-content error-page">
     <p class="brand">IAM Portal · SE201</p>
     <h1>403 — Pristup nije dozvoljen</h1>
     <p>Nemate dozvolu za ovu radnju. Ako je forma istekla, otvorite stranicu ponovo.</p>

@@ -1,18 +1,16 @@
 <!DOCTYPE html>
-<html lang="sr-Latn" xmlns:th="http://www.thymeleaf.org">
+<html lang="sr-Latn" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout/shell :: page('Audit istorija', ~{::main})}">
 <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Audit istorija | IAM Portal</title><link rel="stylesheet" th:href="@{/css/portal.css}"></head>
-<body><main class="card wide"><a th:href="@{/dashboard}">Početna stranica</a><h1>Audit istorija</h1>
+<body><main id="main-content" tabindex="-1" class="page-content"><a th:href="@{/dashboard}">Početna stranica</a><h1>Audit istorija</h1>
 <p>Evidencija aktivnosti je dostupna samo za čitanje. Datumi filtera obuhvataju ceo dan u UTC vremenu.</p>
 <form method="get" th:action="@{/audit}">
-<label for="q">Izvršilac ili identifikator predmeta</label><input id="q" name="q" th:value="${filter.q}" maxlength="200">
-<label for="action">Aktivnost</label><select id="action" name="action"><option value="">Sve aktivnosti</option><option th:each="a : ${actions}" th:value="${a}" th:selected="${a == filter.action}" th:text="#{${'audit.' + a}}"></option></select>
-<label for="subjectType">Tip predmeta</label><select id="subjectType" name="subjectType"><option value="">Svi tipovi</option><option th:each="t : ${types}" th:value="${t}" th:selected="${t == filter.subjectType}" th:text="#{${'subject.' + t}}"></option></select>
-<label for="subjectId">Tačan identifikator predmeta</label><input id="subjectId" name="subjectId" type="number" min="1" th:value="${filter.subjectId}">
-<label for="from">Od datuma (UTC)</label><input id="from" name="from" type="date" th:value="${filter.from}">
-<label for="to">Do datuma (UTC)</label><input id="to" name="to" type="date" th:value="${filter.to}">
+<div class="field"><label for="q">Izvršilac ili identifikator predmeta</label><input id="q" name="q" th:value="${filter.q}" maxlength="200"></div>
+<div class="field"><label for="action">Aktivnost</label><select id="action" name="action"><option value="">Sve aktivnosti</option><option th:each="a : ${actions}" th:value="${a}" th:selected="${a == filter.action}" th:text="#{${'audit.' + a}}"></option></select></div>
+<div class="field"><label for="subjectType">Tip predmeta</label><select id="subjectType" name="subjectType"><option value="">Svi tipovi</option><option th:each="t : ${types}" th:value="${t}" th:selected="${t == filter.subjectType}" th:text="#{${'subject.' + t}}"></option></select></div>
+<div class="field"><label for="subjectId">Tačan identifikator predmeta</label><input id="subjectId" name="subjectId" type="number" min="1" th:value="${filter.subjectId}"></div>
+<div class="field"><label for="from">Od datuma (UTC)</label><input id="from" name="from" type="date" th:value="${filter.from}"></div>
+<div class="field"><label for="to">Do datuma (UTC)</label><input id="to" name="to" type="date" th:value="${filter.to}"></div>
 <button type="submit">Pretraži</button> <a th:href="@{/audit}">Ukloni filtere</a></form>
 <div th:replace="~{audit/table :: table(${entries.content})}"></div>
-<nav class="pagination"><a th:if="${entries.hasPrevious()}" th:href="@{/audit(q=${filter.q},action=${filter.action},subjectType=${filter.subjectType},subjectId=${filter.subjectId},from=${filter.from},to=${filter.to},page=${entries.number - 1})}">Prethodna</a>
-<span th:text="|${entries.number + 1} / ${entries.totalPages == 0 ? 1 : entries.totalPages}|"></span>
-<a th:if="${entries.hasNext()}" th:href="@{/audit(q=${filter.q},action=${filter.action},subjectType=${filter.subjectType},subjectId=${filter.subjectId},from=${filter.from},to=${filter.to},page=${entries.number + 1})}">Sledeća</a></nav>
+<nav th:replace="~{layout/components :: pagination(${entries}, @{/audit(q=${filter.q},action=${filter.action},subjectType=${filter.subjectType},subjectId=${filter.subjectId},from=${filter.from},to=${filter.to},page=${entries.number - 1})}, @{/audit(q=${filter.q},action=${filter.action},subjectType=${filter.subjectType},subjectId=${filter.subjectId},from=${filter.from},to=${filter.to},page=${entries.number + 1})})}"></nav>
 </main></body></html>

@@ -1,16 +1,15 @@
 <!DOCTYPE html>
-<html lang="sr-Latn" xmlns:th="http://www.thymeleaf.org">
+<html lang="sr-Latn" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout/shell :: page('Zahtevi za pristup', ~{::main})}">
 <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Zahtevi | IAM Portal</title><link rel="stylesheet" th:href="@{/css/portal.css}"></head>
-<body><main class="card wide"><a th:href="@{/dashboard}">Početna stranica</a> · <a th:href="@{/requests/new}">Novi zahtev</a>
+<body><main id="main-content" tabindex="-1" class="page-content"><a th:href="@{/dashboard}">Početna stranica</a> · <a th:href="@{/requests/new}">Novi zahtev</a>
 <h1 th:text="${title}"></h1><form method="get" th:action="@{${path}}">
-<label for="q">Korisnik ili IT resurs</label><input id="q" name="q" th:value="${q}" maxlength="200">
-<label for="status">Status</label><select id="status" name="status"><option value="">Svi statusi</option>
-<option th:each="s : ${statuses}" th:value="${s}" th:text="#{${'status.' + s}}" th:selected="${s == status}"></option></select>
+<div class="field"><label for="q">Korisnik ili IT resurs</label><input id="q" name="q" th:value="${q}" maxlength="200"></div>
+<div class="field"><label for="status">Status</label><select id="status" name="status"><option value="">Svi statusi</option>
+<option th:each="s : ${statuses}" th:value="${s}" th:text="#{${'status.' + s}}" th:selected="${s == status}"></option></select></div>
 <button type="submit">Pretraži</button></form>
-<table><thead><tr><th>Broj</th><th>Podnosilac</th><th>Resurs</th><th>Status</th><th>Podnet (UTC)</th><th>Detalji</th></tr></thead>
+<div class="table-scroll"><table><thead><tr><th>Broj</th><th>Podnosilac</th><th>Resurs</th><th>Status</th><th>Podnet (UTC)</th><th>Detalji</th></tr></thead>
 <tbody><tr th:each="r : ${requests}"><td th:text="${r.id}"></td><td th:text="${r.requester}"></td><td th:text="${r.resource}"></td>
-<td th:text="#{${'status.' + r.status}}"></td><td th:text="${r.submittedAt}"></td><td><a th:href="@{/requests/{id}(id=${r.id})}">Detalji</a></td></tr></tbody></table>
-<p th:if="${requests.empty}">Nema zahteva za izabrane uslove.</p>
-<a th:if="${requests.hasPrevious()}" th:href="@{${path}(q=${q},status=${status},page=${requests.number - 1})}">Prethodna stranica</a>
-<a th:if="${requests.hasNext()}" th:href="@{${path}(q=${q},status=${status},page=${requests.number + 1})}">Sledeća stranica</a>
+<td><span th:replace="~{layout/components :: status(${r.status})}"></span></td><td th:text="${r.submittedAt}"></td><td><a th:href="@{/requests/{id}(id=${r.id})}">Detalji</a></td></tr></tbody></table></div>
+<p class="empty-state" th:if="${requests.empty}">Nema zahteva za izabrane uslove.</p>
+<nav th:replace="~{layout/components :: pagination(${requests}, @{${path}(q=${q},status=${status},page=${requests.number - 1})}, @{${path}(q=${q},status=${status},page=${requests.number + 1})})}"></nav>
 </main></body></html>

@@ -1,0 +1,96 @@
+= Korisnički interfejs IAM Portala
+
+== Vizuelni identitet
+
+Bočna navigacija koristi tamnoplavu boju #14243c, radna površina #f3f5f8,
+a kartice i tabele belu pozadinu. Tipografija je lokalni Segoe UI/Arial.
+Razmaci, ivice, diskretne senke, zaobljenja i boje definisani su u
+`src/main/resources/static/css/portal.css`. Nema CDN zavisnosti, novih
+frontend biblioteka niti mrežnog preuzimanja fontova.
+
+Statusi imaju tekst i boju: Podnet (plava), Odobren (narandžasta),
+Odbijen (crvena), Realizovan (zelena), Povučen (siva).
+Statistički podaci i dalje dolaze iz postojećih servisa i baze.
+
+== Organizacija šablona
+
+* `templates/layout/shell.html`: fragmenti page, head, sidebar, header, user
+  i footer; zajednički dijalog potvrde i veza za preskakanje navigacije.
+* `templates/layout/components.html`: lokalne SVG ikonice, status, poruke,
+  validacione greške, paginacija i prazan prikaz.
+* `templates/reporting/fragments.html`: kartice, statusni grafikoni i tabela zahteva.
+* `templates/audit/table.html`: zajednička tabela audit aktivnosti.
+* `UiModelAdvice`: bezbedan prikaz imena, prevedenih uloga i navigacionih stavki.
+  Aktivna stavka dobija CSS klasu i aria-current. Model ne sadrži lozinke.
+* `static/js/portal.js`: mobilni meni i potvrda slanja označenih formi.
+* `static/favicon.svg`: lokalna ikonica kartice pregledača.
+
+Stranice uključuju `layout/shell :: page(title, content)` i prosleđuju svoj
+main element. Login koristi samo zajednički head. Nova stranica treba da
+koristi ove fragmente, umesto kopiranja navigacije i zaglavlja.
+
+== Forme, dostupnost i bezbednost
+
+Obavezna polja imaju oznaku i HTML validaciju; serverska validacija ostaje
+merodavna. Greške koriste role=alert, uspešne poruke role=status.
+Vidljiv fokus, semantičke labele, preskakanje navigacije i tekstualni statusi
+olakšavaju korišćenje tastaturom. Tabele na uskom ekranu imaju horizontalno
+pomeranje u sopstvenom okviru. Meni se otvara dugmetom i zatvara i tasterom Escape.
+
+Deaktivacija, odbijanje, povlačenje i realizacija koriste data-confirm.
+Potvrda je native dialog sa početnim fokusom na Odustani; odustajanje vraća
+fokus na prvobitno dugme. Potvrda ponovo šalje originalnu formu sa CSRF tokenom.
+Bez podrške za dialog koristi se confirm; bez JavaScript-a postoji obavezno
+polje potvrde u noscript delu forme. Potvrda nije bezbednosna kontrola.
+
+HTTP i servisna autorizacija ostaju neizmenjene. Javno su dostupni samo dodatni
+GET resursi za skriptu i ikonicu. Navigacija prikazuje uloge iz trenutne sesije;
+posle promene uloga može biti potrebna nova prijava. Postojeći servisi i dalje
+proveravaju aktuelna prava u bazi. Ne koriste se nebezbedni HTML ispisi podataka.
+
+== Provere i snimci
+
+Završni clean verify: 143 testa, bez neuspeha, grešaka i preskočenih testova.
+Izolovana PostgreSQL baza iam_test na portu 55432 ima sedam tabela.
+ReportingIntegrationTest dodatno pokriva zajednički raspored, forme, prazne
+liste, navigaciju po ulogama, lokalne resurse i komponente workflow-a.
+Postojeći testovi proveravaju autorizaciju, CSRF i poslovna pravila.
+
+Stvarni Chromium prikaz proveren je na posebnoj aplikaciji na portu 8081,
+sa fiktivnim podacima u iam_test. Provereni su login, administratorski Dashboard,
+korisnici, nova korisnička forma, zahtev i detalji zahteva, audit i statistika.
+Kroz browser su provereni odustajanje od deaktivacije, potvrđena deaktivacija
+testnog korisnika i podnošenje zahteva; audit i statistika su prikazali promene.
+Provereni su širina 1440 px i emulirani viewport 390 × 844, mobilni meni i Escape.
+Dashboard i korisnička forma na 390 px nemaju horizontalno prelivanje cele stranice.
+Ostale uloge i rute proverene su automatizovanim testovima, ne zasebnim
+ručnim sesijama za svaku ulogu. Ovo nije potpuna WCAG ili provera svih pregledača.
+
+Snimci u `docs/screenshots/`:
+
+* login-desktop.png — prijava bez unete lozinke;
+* dashboard-empty.png — početni prikaz bez zahteva i audit aktivnosti;
+* users-desktop.png — pet fiktivnih korisnika;
+* confirmation.png — potvrda namere pre deaktivacije;
+* request-form.png — forma novog zahteva;
+* audit-desktop.png — audit testne deaktivacije;
+* statistics-desktop.png — dinamički podaci nakon testnog zahteva;
+* dashboard-mobile.png — mobilni prikaz.
+
+Snimci nisu stanje glavne baze. Glavna iam_db i njeni demonstracioni podaci
+nisu menjani u ovoj fazi. Nema migracija, novih tabela ili promena poslovne logike.
+
+== Ručna provera
+
+Pokrenuti novu verziju aplikacije u uobičajenom okruženju pomoću
+`.\mvnw.cmd spring-boot:run`, uz postojeću IAM_DB_PASSWORD promenljivu.
+Za opcioni demo profil koristiti uputstvo u `docs/security.adoc`; ne upisivati
+lozinke u datoteke. Otvoriti http://localhost:8080/login i prijaviti se.
+
+Proveriti /dashboard, /resources, /requests/new, /requests/mine i /requests/{id}.
+Administrator proverava /admin/users, /admin/resources, /admin/requests i
+/admin/grants; rukovodilac /manager/requests; administrator, IT bezbednost i
+revizor /requests/all, /audit i /statistics.
+Proveriti prazne rezultate, filtere, validacione poruke, odustajanje od osetljive
+radnje, tastaturu Tab/Escape i raspored na uskom ekranu. Potvrđivanje poslovnih
+radnji za demonstraciju obavljati samo nad odgovarajućim testnim podacima.

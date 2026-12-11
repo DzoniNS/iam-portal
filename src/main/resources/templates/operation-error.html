@@ -1,7 +1,7 @@
 <!DOCTYPE html>
-<html lang="sr-Latn" xmlns:th="http://www.thymeleaf.org">
+<html lang="sr-Latn" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout/shell :: page('Izmena nije sačuvana', ~{::main})}">
 <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Izmena nije sačuvana | IAM Portal</title><link rel="stylesheet" th:href="@{/css/portal.css}"></head>
-<body><main class="card"><h1>Izmena nije sačuvana</h1>
+<body><main id="main-content" tabindex="-1" class="page-content error-page"><h1>Izmena nije sačuvana</h1>
 <p role="alert" th:text="${message}">Proverite podatke.</p>
 <a th:href="@{/dashboard}">Početna stranica</a></main></body></html>

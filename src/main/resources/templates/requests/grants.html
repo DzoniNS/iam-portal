@@ -1,15 +1,14 @@
 <!DOCTYPE html>
-<html lang="sr-Latn" xmlns:th="http://www.thymeleaf.org">
+<html lang="sr-Latn" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout/shell :: page('Dodeljeni pristupi', ~{::main})}">
 <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Dodeljena pristupna prava | IAM Portal</title><link rel="stylesheet" th:href="@{/css/portal.css}"></head>
-<body><main class="card wide"><a th:href="@{/dashboard}">Početna stranica</a> · <a th:href="@{/admin/requests}">Zahtevi za realizaciju</a>
+<body><main id="main-content" tabindex="-1" class="page-content"><a th:href="@{/dashboard}">Početna stranica</a> · <a th:href="@{/admin/requests}">Zahtevi za realizaciju</a>
 <h1>Dodeljena pristupna prava</h1><p>Evidencija simuliranih pristupa, bez spoljnih integracija.</p>
-<form method="get" th:action="@{/admin/grants}"><label for="q">Korisnik ili IT resurs</label>
-<input id="q" name="q" th:value="${q}" maxlength="200"><button type="submit">Pretraži</button></form>
-<table><thead><tr><th>Korisnik</th><th>Resurs</th><th>Realizovao</th><th>Vreme (UTC)</th><th>Zahtev</th></tr></thead>
+<form method="get" th:action="@{/admin/grants}"><div class="field"><label for="q">Korisnik ili IT resurs</label>
+<input id="q" name="q" th:value="${q}" maxlength="200"></div><button type="submit">Pretraži</button></form>
+<div class="table-scroll"><table><thead><tr><th>Korisnik</th><th>Resurs</th><th>Realizovao</th><th>Vreme (UTC)</th><th>Zahtev</th></tr></thead>
 <tbody><tr th:each="g : ${grants}"><td th:text="${g.requester}"></td><td th:text="${g.resource}"></td>
 <td th:text="${g.grantedBy}"></td><td th:text="${g.grantedAt}"></td>
-<td><a th:href="@{/requests/{id}(id=${g.requestId})}" th:text="${g.requestId}"></a></td></tr></tbody></table>
-<p th:if="${grants.empty}">Nema evidentiranih pristupa.</p>
-<a th:if="${grants.hasPrevious()}" th:href="@{/admin/grants(q=${q},page=${grants.number - 1})}">Prethodna stranica</a>
-<a th:if="${grants.hasNext()}" th:href="@{/admin/grants(q=${q},page=${grants.number + 1})}">Sledeća stranica</a>
+<td><a th:href="@{/requests/{id}(id=${g.requestId})}" th:text="${g.requestId}"></a></td></tr></tbody></table></div>
+<p class="empty-state" th:if="${grants.empty}">Nema evidentiranih pristupa.</p>
+<nav th:replace="~{layout/components :: pagination(${grants}, @{/admin/grants(q=${q},page=${grants.number - 1})}, @{/admin/grants(q=${q},page=${grants.number + 1})})}"></nav>
 </main></body></html>

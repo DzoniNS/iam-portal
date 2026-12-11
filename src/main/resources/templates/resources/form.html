@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<html lang="sr-Latn" xmlns:th="http://www.thymeleaf.org">
+<html lang="sr-Latn" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout/shell :: page('Podaci resursa', ~{::main})}">
 <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Podaci resursa | IAM Portal</title><link rel="stylesheet" th:href="@{/css/portal.css}"></head>
-<body><main class="card"><a th:href="@{/admin/resources}">Administracija resursa</a>
+<body><main id="main-content" tabindex="-1" class="page-content form-page"><a th:href="@{/admin/resources}">Administracija resursa</a>
 <h1 th:text="${resourceId == null ? 'Novi resurs' : 'Izmena resursa'}"></h1>
-<form method="post" th:object="${form}" th:action="${resourceId == null} ? @{/admin/resources} : @{/admin/resources/{id}(id=${resourceId})}">
-<ul class="error" role="alert" th:if="${#fields.hasErrors('*')}"><li th:each="error : ${#fields.allErrors()}" th:text="${error}"></li></ul>
-<label for="code">Šifra</label><input id="code" th:field="*{code}" maxlength="80" required>
-<label for="name">Naziv</label><input id="name" th:field="*{name}" maxlength="160" required>
-<label for="description">Opis</label><textarea id="description" th:field="*{description}" maxlength="2000" rows="5"></textarea>
+<form method="post" class="form-surface" th:object="${form}" th:action="${resourceId == null} ? @{/admin/resources} : @{/admin/resources/{id}(id=${resourceId})}">
+<div th:replace="~{layout/components :: errors}"></div>
+<div class="field"><label for="code">Šifra <span class="required" aria-label="obavezno">*</span></label><input id="code" th:field="*{code}" maxlength="80" required></div>
+<div class="field"><label for="name">Naziv <span class="required" aria-label="obavezno">*</span></label><input id="name" th:field="*{name}" maxlength="160" required></div>
+<div class="field"><label for="description">Opis</label><textarea id="description" th:field="*{description}" maxlength="2000" rows="5"></textarea></div>
 <button type="submit">Sačuvaj</button></form></main></body></html>

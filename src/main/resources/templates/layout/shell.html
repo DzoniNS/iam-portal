@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="sr-Latn" xmlns:th="http://www.thymeleaf.org" th:fragment="page(title,content)">
+<head th:fragment="head(title)"><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title th:text="|${title} · IAM Portal|"></title><link rel="icon" type="image/svg+xml" th:href="@{/favicon.svg}"><link rel="stylesheet" th:href="@{/css/portal.css}"><script defer th:src="@{/js/portal.js}"></script></head>
+<body class="app-shell"><a class="skip-link" href="#main-content">Pređi na sadržaj</a>
+<svg th:replace="~{layout/components :: icons}"></svg>
+<aside th:fragment="sidebar" class="sidebar" id="sidebar" aria-label="Glavna navigacija">
+<a class="brand-lockup" th:href="@{/dashboard}"><span class="brand-mark"><svg th:replace="~{layout/components :: icon('shield')}"></svg></span><span>IAM Portal<small>Upravljanje pristupom</small></span></a>
+<p class="nav-caption">RADNI PROSTOR</p><nav><a th:each="item : ${ui?.navigation}" th:href="@{${item.path}}" th:classappend="${item.active ? 'active' : ''}" th:attr="aria-current=${item.active ? 'page' : null}"><svg th:replace="~{layout/components :: icon(${item.icon})}"></svg><span th:text="${item.label}"></span></a></nav>
+<div class="sidebar-foot"><span class="environment-dot"></span> Interni portal<small>SE201 · Demonstraciono okruženje</small></div>
+</aside>
+<div class="workspace"><header th:fragment="header(title)" class="topbar">
+<button class="nav-toggle secondary" type="button" aria-controls="sidebar" aria-expanded="false">Meni</button>
+<div class="breadcrumb">Radni prostor <span>/</span> <strong th:text="${title}"></strong></div>
+<div th:fragment="user" class="user-menu" th:if="${ui != null and !ui.username.isEmpty()}"><span class="avatar" aria-hidden="true" th:text="${#strings.substring(ui.username,0,1)}"></span>
+<div><strong th:text="${ui.fullName}"></strong><small><span th:each="role, stat : ${ui.roles}"><span th:text="#{${'role.' + role}}"></span><span th:unless="${stat.last}"> · </span></span></small></div>
+<form method="post" th:action="@{/logout}"><button class="quiet" type="submit">Odjavi se</button></form></div></header>
+<main th:replace="${content}"></main>
+<footer th:fragment="footer" class="footer"><span>IAM Portal</span><span>Upravljanje identitetima i pristupom · SE201</span></footer>
+</div>
+<dialog id="confirm-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-text"><form method="dialog">
+<span class="eyebrow">POTVRDA RADNJE</span><h2 id="confirm-title">Potvrdite izabranu radnju</h2><p id="confirm-text"></p>
+<div class="dialog-actions"><button class="secondary" value="cancel" autofocus>Odustani</button><button value="confirm">Potvrdi radnju</button></div></form></dialog>
+</body></html>

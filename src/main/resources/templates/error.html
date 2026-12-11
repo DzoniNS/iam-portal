@@ -1,8 +1,8 @@
 <!DOCTYPE html>
-<html lang="sr-Latn" xmlns:th="http://www.thymeleaf.org">
+<html lang="sr-Latn" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout/shell :: page('Greška', ~{::main})}">
 <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Greška | IAM Portal</title><link rel="stylesheet" th:href="@{/css/portal.css}"></head>
-<body><main class="card">
+<body><main id="main-content" tabindex="-1" class="page-content error-page">
 <h1>Greška <span th:text="${status}"></span></h1>
 <p th:if="${status == 404}">Tražena stranica ne postoji.</p>
 <p th:unless="${status == 404}">Zahtev nije moguće obraditi. Proverite unete podatke ili pokušajte ponovo kasnije.</p>

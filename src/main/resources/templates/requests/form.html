@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<html lang="sr-Latn" xmlns:th="http://www.thymeleaf.org">
+<html lang="sr-Latn" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout/shell :: page('Novi zahtev', ~{::main})}">
 <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Novi zahtev | IAM Portal</title><link rel="stylesheet" th:href="@{/css/portal.css}"></head>
-<body><main class="card"><a th:href="@{/dashboard}">Početna stranica</a> · <a th:href="@{/requests/mine}">Moji zahtevi</a>
+<body><main id="main-content" tabindex="-1" class="page-content form-page"><a th:href="@{/dashboard}">Početna stranica</a> · <a th:href="@{/requests/mine}">Moji zahtevi</a>
 <h1>Novi zahtev za pristup</h1>
-<form method="post" th:action="@{/requests}" th:object="${form}">
-<ul th:if="${#fields.hasAnyErrors()}" class="message error"><li th:each="error : ${#fields.allErrors()}" th:text="${error}"></li></ul>
-<label for="resourceId">IT resurs</label><select id="resourceId" th:field="*{resourceId}" required>
-<option value="">Izaberite resurs</option><option th:each="r : ${resources}" th:value="${r.id}" th:text="${r.label}"></option></select>
-<label for="justification">Poslovno obrazloženje</label><textarea id="justification" th:field="*{justification}" maxlength="2000" required></textarea>
+<form method="post" class="form-surface" th:action="@{/requests}" th:object="${form}">
+<div th:replace="~{layout/components :: errors}"></div>
+<div class="field"><label for="resourceId">IT resurs <span class="required" aria-label="obavezno">*</span></label><select id="resourceId" th:field="*{resourceId}" required>
+<option value="">Izaberite resurs</option><option th:each="r : ${resources}" th:value="${r.id}" th:text="${r.label}"></option></select></div>
+<div class="field"><label for="justification">Poslovno obrazloženje <span class="required" aria-label="obavezno">*</span></label><textarea id="justification" th:field="*{justification}" maxlength="2000" required></textarea></div>
 <button type="submit">Podnesi zahtev</button></form></main></body></html>

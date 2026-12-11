@@ -257,4 +257,39 @@ class ReportingIntegrationTest extends rs.metropolitan.iam.IsolatedPostgresTest 
         mvc.perform(get("/audit").param("from","2026-02-01").param("to","2026-01-01").with(authentication(auth("admin"))))
             .andExpect(status().isBadRequest());
     }
+
+    @Test void sharedLayoutRendersFormsListsEmptyStatesAndActiveNavigation() throws Exception {
+        var admin = auth("admin");
+        for (String path : List.of("/dashboard", "/admin/users", "/admin/users/new",
+                "/admin/users/" + ids.get("employee") + "/edit", "/admin/resources", "/admin/resources/new",
+                "/resources", "/requests/new", "/requests/mine", "/requests/all", "/admin/requests", "/admin/grants", "/audit", "/statistics")) {
+            mvc.perform(get(path).with(authentication(admin))).andExpect(status().isOk())
+                .andExpect(content().string(containsString("Pređi na sadržaj")))
+                .andExpect(content().string(containsString("/js/portal.js")))
+                .andExpect(content().string(containsString("name=\"_csrf\"")));
+        }
+        mvc.perform(get("/admin/users").with(authentication(admin)))
+            .andExpect(content().string(containsString("aria-current=\"page\"")))
+            .andExpect(content().string(containsString("data-confirm=")));
+        mvc.perform(get("/dashboard").with(authentication(auth("employee"))))
+            .andExpect(content().string(not(containsString("href=\"/admin/users\""))))
+            .andExpect(content().string(not(containsString("href=\"/audit\""))));
+        mvc.perform(get("/manager/requests").with(authentication(auth("manager"))))
+            .andExpect(status().isOk()).andExpect(content().string(containsString("aria-current=\"page\"")));
+    }
+
+    @Test void localAssetsAndWorkflowStatusComponentsRender() throws Exception {
+        for (String path : List.of("/css/portal.css", "/js/portal.js", "/favicon.svg"))
+            mvc.perform(get(path).with(anonymous())).andExpect(status().isOk());
+        sampleRequests();
+        mvc.perform(get("/requests/100").with(authentication(auth("employee"))))
+            .andExpect(status().isOk()).andExpect(content().string(containsString("data-confirm=")))
+            .andExpect(content().string(containsString("status-SUBMITTED")));
+        mvc.perform(get("/requests/101").with(authentication(auth("admin"))))
+            .andExpect(status().isOk()).andExpect(content().string(containsString("data-confirm=")));
+        mvc.perform(get("/requests/100").with(authentication(auth("manager"))))
+            .andExpect(status().isOk()).andExpect(content().string(containsString("data-confirm=")));
+        mvc.perform(get("/admin/resources/100/edit").with(authentication(auth("admin"))))
+            .andExpect(status().isOk());
+    }
 }

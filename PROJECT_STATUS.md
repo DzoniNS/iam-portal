@@ -1,8 +1,26 @@
 # IAM Portal — status projekta
 
-Ažurirano: 10. decembar 2026. Završena faza audit istorije, statistike i funkcionalnog Dashboard-a.
+Ažurirano: 11. decembar 2026. Završena faza vizuelnog unapređenja interfejsa.
 Java 21, Spring Boot 4.2.0, PostgreSQL 19; modularni monolit sa tri sloja, paket rs.metropolitan.iam.
 Komunikacija, dokumentacija i korisnički interfejs su na srpskom jeziku, latinicom, u UTF-8.
+
+## Vizuelno unapređenje interfejsa
+- Tamnoplava bočna navigacija, svetla radna površina, bele kartice i pregledne tabele.
+- Zajednički Thymeleaf raspored, zaglavlje, korisnički profil, navigacija prema ulogama,
+  aktivna stavka, poruke, statusi, ikonice i paginacija.
+- Usklađeni login, Dashboard, korisnici, resursi, zahtevi, audit, statistika i greške.
+- Responsive prikaz, lokalni CSS/SVG/JavaScript, vidljiv fokus i potvrde osetljivih radnji.
+- Novi fajlovi: UiModelAdvice.java, templates/layout/shell.html i components.html,
+  static/js/portal.js, static/favicon.svg, docs/ui.adoc i osam snimaka u docs/screenshots.
+- Izmenjeni portal.css, postojeći HTML šabloni, SecurityConfig (GET lokalnih resursa)
+  i ReportingIntegrationTest. Poslovni servisi, HTTP poslovne rute i model baze nisu menjani.
+- **clean verify: 143 testa, 0 neuspeha, 0 grešaka, 0 preskočenih; BUILD SUCCESS.**
+  Potvrđeno sedam tabela u izolovanoj iam_test bazi na portu 55432.
+- Stvarni Chromium pregled na portu 8081: desktop i viewport 390 × 844, prazni prikazi,
+  forme, potvrda/odustajanje, podnošenje zahteva, audit i dinamička statistika.
+  Automatizovane provere obuhvataju sve uloge; browser sesija je administratorska.
+- Glavna baza i aplikacija na portu 8080 nisu menjane. Nema migracije baze.
+- Detalji komponenti, snimci, ručne provere i ograničenja: docs/ui.adoc.
 
 ## Implementirano u fazi audit/statistika
 - AuditService/AuditLogRepository: pretraga izvršioca i predmeta, filteri aktivnosti,
@@ -43,7 +61,7 @@ Komunikacija, dokumentacija i korisnički interfejs su na srpskom jeziku, latini
 - Opcioni dev podaci: pet fiktivnih korisnika i pet simuliranih resursa.
   Novi Nikola i Stefan dobijaju Bojana kao rukovodioca; postojeći odnosi se ne menjaju.
 
-## Rezultati ove faze
+## Rezultati prethodne faze audit/statistika
 - Audit etapa: 133 uspešna testa. Završni **clean verify: 141 test, 0 neuspeha,
   0 grešaka, 0 preskočenih; BUILD SUCCESS**.
 - Testovi proveravaju HTTP i servise, sve uloge, stare sesije, kombinovane uloge,
@@ -97,12 +115,13 @@ zajedničkim PostgreSQL transakcijskim zaključavanjem. SQL: docs/database/schem
 | a4b4799 | Implement manager approval and rejection workflow |
 | b07974f | Implement access fulfillment and workflow integration tests |
 | af56ba0 | Implement searchable audit history and access controls |
-| Završni commit ove faze | Add role-based dashboard and system statistics |
+| b4751df | Add role-based dashboard and system statistics |
+| Završni commit ove faze | Refine enterprise IAM portal interface and reusable UI components |
 
 Poslednji red označava commit koji sadrži ovu verziju dokumenta; ID daje
-`git log -1 --oneline feature/audit-statistics`. Faza se isporučuje spajanjem
-feature/audit-statistics u develop nakon uspešnih provera. Bez GitHub objavljivanja.
-Ukupno dvanaest smislenih razvojnih commit-a nakon ove faze.
+`git log -1 --oneline feature/ui-refinement`. Faza se isporučuje spajanjem
+feature/ui-refinement u develop nakon uspešnih provera. Bez GitHub objavljivanja.
+Ukupno trinaest smislenih razvojnih commit-a nakon ove faze.
 
 ## Datoteke faze audit/statistika
 Nove datoteke (Java putanje od src/main/java/rs/metropolitan/iam):
@@ -189,6 +208,7 @@ Detaljna uputstva, odbijanje, povlačenje, promenljive okruženja i migracije: d
 - Audit details prikazuje samo poznat strukturirani format, ne proizvoljan slobodan tekst.
 - Izvršilac se prikazuje sa trenutnim korisničkim imenom; nema istorije starih imena.
 - Nema izvoza ni automatskog osvežavanja izveštaja; dnevni grafikon prikazuje fiksnih 30 UTC dana.
-- Sledeća faza: vizuelno unapređenje i dopuna dokumentacije za odbranu.
+- Vizuelna provera obavljena je u Chromium-u; nisu provereni svi pregledači niti sprovedena potpuna WCAG revizija.
+- Sledeći zadatak: priprema završne demonstracije i dopuna dokumentacije za odbranu.
 
 Ažurirati ovaj dokument nakon svake završene razvojne faze.

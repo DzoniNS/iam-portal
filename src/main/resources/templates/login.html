@@ -1,25 +1,14 @@
 <!DOCTYPE html>
 <html lang="sr-Latn" xmlns:th="http://www.thymeleaf.org">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Prijava | IAM Portal</title>
-    <link rel="stylesheet" th:href="@{/css/portal.css}">
-</head>
-<body>
-<main class="card">
-    <p class="brand">IAM Portal · SE201</p>
-    <h1>Prijava</h1>
-    <p>Unesite korisničko ime i lozinku.</p>
-    <p class="message error" role="alert" th:if="${param.error}">Prijava nije uspela. Proverite podatke ili status naloga.</p>
-    <p class="message" role="status" th:if="${param.logout}">Uspešno ste se odjavili.</p>
-    <form method="post" th:action="@{/login}">
-        <label for="username">Korisničko ime</label>
-        <input id="username" name="username" autocomplete="username" required autofocus>
-        <label for="password">Lozinka</label>
-        <input id="password" name="password" type="password" autocomplete="current-password" required>
-        <button type="submit">Prijavi se</button>
-    </form>
-</main>
-</body>
-</html>
+<head th:replace="~{layout/shell :: head('Prijava')}"></head>
+<body class="login-page"><svg th:replace="~{layout/components :: icons}"></svg>
+<main id="main-content" class="login-card"><div class="brand-lockup"><span class="brand-mark"><svg th:replace="~{layout/components :: icon('shield')}"></svg></span><span>IAM Portal<small>Upravljanje identitetima i pristupom</small></span></div>
+<div class="login-intro"><span class="eyebrow">DOBRO DOŠLI</span><h1>Prijava na portal</h1><p>Pristupite svom radnom prostoru.</p></div>
+<p class="message error" role="alert" th:if="${param.error}">Prijava nije uspela. Proverite podatke ili status naloga.</p>
+<p class="message success" role="status" th:if="${param.logout}">Uspešno ste se odjavili.</p>
+<form method="post" th:action="@{/login}">
+<div class="field"><label for="username">Korisničko ime</label><input id="username" name="username" autocomplete="username" required autofocus placeholder="Unesite korisničko ime"></div>
+<div class="field"><label for="password">Lozinka</label><input id="password" name="password" type="password" autocomplete="current-password" required placeholder="Unesite lozinku"></div>
+<button type="submit">Prijavi se <span aria-hidden="true">→</span></button></form>
+<p class="login-note"><svg th:replace="~{layout/components :: icon('shield')}"></svg>Pristup je namenjen ovlašćenim korisnicima.</p>
+</main><footer class="login-footer">IAM Portal · SE201</footer></body></html>

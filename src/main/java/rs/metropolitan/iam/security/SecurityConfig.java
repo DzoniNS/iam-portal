@@ -21,7 +21,7 @@ public class SecurityConfig {
         http
             .authorizeHttpRequests(auth -> auth
                 .dispatcherTypeMatchers(DispatcherType.ERROR, DispatcherType.FORWARD).permitAll()
-                .requestMatchers(HttpMethod.GET, "/login", "/access-denied", "/css/**").permitAll()
+                .requestMatchers(HttpMethod.GET, "/login", "/access-denied", "/css/**", "/js/portal.js", "/favicon.svg").permitAll()
                 .requestMatchers(HttpMethod.GET, "/", "/dashboard").authenticated()
                 .requestMatchers(HttpMethod.GET, "/resources").authenticated()
                 .requestMatchers(HttpMethod.GET, "/requests/new", "/requests/{id:[0-9]+}").authenticated()

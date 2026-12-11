@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="sr-Latn" xmlns:th="http://www.thymeleaf.org">
+<html lang="sr-Latn" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout/shell :: page('Početna stranica', ~{::main})}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -7,25 +7,18 @@
     <link rel="stylesheet" th:href="@{/css/portal.css}">
 </head>
 <body>
-<main class="card wide">
-    <p class="brand">IAM Portal · SE201</p>
+<main id="main-content" tabindex="-1" class="page-content">
+    <span class="eyebrow">PREGLED RADNOG PROSTORA</span>
     <h1>Dobro došli, <span th:text="${fullName}">Korisnik</span></h1>
     <p>Korisničko ime: <strong th:text="${username}">Korisnik</strong></p>
-    <h2>Vaše uloge</h2>
-    <ul><li th:each="role : ${roles}" th:text="#{${'role.' + role}}">Uloga</li></ul>
-    <nav aria-label="Funkcionalnosti">
-        <p><a th:href="@{/resources}">Katalog aktivnih resursa</a></p>
-        <p><a th:href="@{/requests/new}">Novi zahtev</a> · <a th:href="@{/requests/mine}">Moji zahtevi</a></p>
-        <p th:if="${roles.contains('MANAGER')}"><a th:href="@{/manager/requests}">Zahtevi podređenih</a></p>
-        <p th:if="${roles.contains('IAM_ADMIN') or roles.contains('IT_SECURITY') or roles.contains('AUDITOR')}">
-            <a th:href="@{/requests/all}">Svi zahtevi</a> · <a th:href="@{/audit}">Audit istorija</a> · <a th:href="@{/statistics}">Statistika sistema</a></p>
-        <div th:if="${roles.contains('IAM_ADMIN')}">
-            <p><a th:href="@{/admin/requests}">Zahtevi za realizaciju</a></p>
-            <p><a th:href="@{/admin/grants}">Dodeljena pristupna prava</a></p>
-            <p><a th:href="@{/admin/users}">Upravljanje korisnicima</a></p>
-            <p><a th:href="@{/admin/resources}">Upravljanje resursima</a></p>
-        </div>
-    </nav>
+
+    <nav class="quick-actions" aria-label="Brze radnje"><a th:href="@{/requests/new}">+ Novi zahtev</a><a th:href="@{/resources}">Katalog resursa</a><a th:href="@{/requests/mine}">Moji zahtevi</a></nav>
+    <section th:if="${dashboard.global != null}"><h2>Globalni pokazatelji</h2>
+        <div th:replace="~{reporting/fragments :: cards(${dashboard.global})}"></div>
+        <p th:if="${roles.contains('IAM_ADMIN')}">Čekaju realizaciju: <strong th:text="${dashboard.global.count(T(rs.metropolitan.iam.access.model.RequestStatus).APPROVED)}"></strong></p>
+        <p th:if="${dashboard.securityPending != null}">Tuđi zahtevi koji čekaju odluku: <strong th:text="${dashboard.securityPending}"></strong> · <a th:href="@{/requests/all(status='SUBMITTED')}">Pregled za odlučivanje</a></p>
+        <h2>Poslednjih deset audit aktivnosti</h2><div th:replace="~{audit/table :: table(${dashboard.global.latestAudit})}"></div>
+    </section>
     <section><h2>Moji zahtevi prema statusu</h2>
         <div th:replace="~{reporting/fragments :: statuses(${dashboard.ownCounts},${dashboard.ownTotal})}"></div>
         <h2>Poslednji sopstveni zahtevi</h2><div th:replace="~{reporting/fragments :: requests(${dashboard.ownRecent})}"></div>
@@ -34,15 +27,8 @@
         <p>Čekaju odluku: <strong th:text="${dashboard.managerPending}"></strong></p>
         <div th:replace="~{reporting/fragments :: requests(${dashboard.subordinateRecent})}"></div>
     </section>
-    <section th:if="${dashboard.global != null}"><h2>Globalni pokazatelji</h2>
-        <div th:replace="~{reporting/fragments :: cards(${dashboard.global})}"></div>
-        <p th:if="${roles.contains('IAM_ADMIN')}">Čekaju realizaciju: <strong th:text="${dashboard.global.count(T(rs.metropolitan.iam.access.model.RequestStatus).APPROVED)}"></strong></p>
-        <p th:if="${dashboard.securityPending != null}">Tuđi zahtevi koji čekaju odluku: <strong th:text="${dashboard.securityPending}"></strong> · <a th:href="@{/requests/all(status='SUBMITTED')}">Pregled za odlučivanje</a></p>
-        <h2>Poslednjih deset audit aktivnosti</h2><div th:replace="~{audit/table :: table(${dashboard.global.latestAudit})}"></div>
-    </section>
-    <form method="post" th:action="@{/logout}">
-        <button type="submit" class="secondary">Odjavi se</button>
-    </form>
+
+
 </main>
 </body>
 </html>
