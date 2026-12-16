@@ -2,7 +2,7 @@
 
 Aplikacija koristi PostgreSQL naloge iz tabele users, BCrypt hash lozinke i
 sesijsku autentifikaciju. Struktura ostaje na sedam tabela. HTTP RBAC i osnovne
-stranice su implementirani; poslovni servisi i provere vlasništva još nisu.
+stranice, poslovni servisi i provere vlasništva su implementirani.
 
 == Prijava i lozinke
 
@@ -13,7 +13,7 @@ iz sesijskog principal objekta.
 
 BCryptPasswordEncoder koristi faktor 12. User.changePasswordHash prihvata samo
 BCrypt format; pozivalac mora najpre pozvati PasswordEncoder.encode.
-Nije implementirana javna registracija niti promena lozinke preko HTTP-a.
+Nema javne registracije ili samostalnog resetovanja lozinke. Administratorski reset koristi zaštićenu POST rutu.
 Neaktivni korisnici i korisnici bez password_hash ne mogu se prijaviti.
 Pogrešna lozinka, nepostojeći i deaktivirani nalog dobijaju istu poruku na login stranici.
 
@@ -74,10 +74,14 @@ RequestService sprovodi vlasništvo, podređenost, zabranu sopstvenih odluka i
 provere prelaza statusa. Ovlašćenja se ponovo čitaju iz baze. Sve poslovne promene
 i audit zapisi su u istoj transakciji.
 
-Promena uloga ili deaktivacija naloga ne prekida već postojeću sesiju.
-Nova prijava učitava aktuelno stanje iz baze. Trenutno nema trenutne revokacije sesija,
+Promena uloga, statusa, korisničkog imena ili lozinke povećava security_version.
+Zastarela sesija se poništava pri sledećem zahtevu; novi podaci zahtevaju novu prijavu. Nema
 samostalnog resetovanja lozinki, rate limiting-a, 2FA niti audit zapisa za prijavu/odjavu.
 To nisu implementirane produkcione funkcionalnosti.
+
+== Migracije i session politika
+
+Pre novog pokretanja administrator primenjuje SQL 005 i 006 prema docs/security-review.adoc. DDL režim je validate; ne koristiti update kao zamenu za migracije. HttpOnly, SameSite=Lax, cookie-only i timeout 30 minuta su eksplicitni. Za HTTPS postaviti IAM_COOKIE_SECURE=true; lokalni HTTP koristi false. Opoziv koristi bazu i nema lokalni registar sesija. Granice višestrukih instanci i provere: docs/security-review.adoc.
 
 == Opcioni demonstracioni podaci
 

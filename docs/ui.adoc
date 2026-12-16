@@ -94,3 +94,6 @@ revizor /requests/all, /audit i /statistics.
 Proveriti prazne rezultate, filtere, validacione poruke, odustajanje od osetljive
 radnje, tastaturu Tab/Escape i raspored na uskom ekranu. Potvrđivanje poslovnih
 radnji za demonstraciju obavljati samo nad odgovarajućim testnim podacima.
+
+
+Od bezbednosne revizije promena uloga/statusa/lozinke automatski odbija staru sesiju pri sledećem zahtevu i zahteva novu prijavu. Ovaj mehanizam, migracije i aktuelne provere opisani su u docs/security-review.adoc.

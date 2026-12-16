@@ -103,7 +103,7 @@ public class RequestService {
     public Page<GrantView> grants(String q, int page) {
         current.admin();
         return grants.search(InputValidation.search(q),
-            PageRequest.of(Math.max(0, page), 20, Sort.by(Sort.Direction.DESC, "grantedAt", "id")))
+            PageRequest.of(InputValidation.page(page), 20, Sort.by(Sort.Direction.DESC, "grantedAt", "id")))
             .map(g -> new GrantView(g.getId(), g.getRequest().getId(), g.getRequest().getRequester().getUsername(),
                 g.getRequest().getResource().getName(), g.getGrantedBy().getUsername(), g.getGrantedAt()));
     }
@@ -169,7 +169,7 @@ public class RequestService {
 
     private Page<RequestView> search(Long owner, Long manager, String q, RequestStatus status, int page) {
         return requests.search(owner, manager, status, InputValidation.search(q),
-            PageRequest.of(Math.max(0, page), 20, Sort.by(Sort.Direction.DESC, "submittedAt", "id")))
+            PageRequest.of(InputValidation.page(page), 20, Sort.by(Sort.Direction.DESC, "submittedAt", "id")))
             .map(this::view);
     }
 

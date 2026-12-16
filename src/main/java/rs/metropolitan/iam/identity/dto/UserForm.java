@@ -13,7 +13,8 @@ public class UserForm {
     @NotBlank @Size(max = 160)
     private String fullName;
     @NotNull
-    private Set<Long> roleIds = new HashSet<>();
+    private Set<@NotNull @Positive Long> roleIds = new HashSet<>();
+    @Positive
     private Long managerId;
     public String getUsername() { return username; }
     public void setUsername(String value) { username = value; }

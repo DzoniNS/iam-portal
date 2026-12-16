@@ -92,6 +92,6 @@ Nema ukidanja već dodeljenih prava ni dvostepenog odobravanja. Audit pregled i 
 ne dve uzastopne faze. Vremena su jasno označena kao UTC.
 Promena rukovodioca menja ko vidi i odlučuje o postojećem podnetom zahtevu.
 Već doneta odluka ostaje istorijska činjenica; promena rukovodioca je ne poništava.
-Sesije se ne gase globalno; servis proverava trenutni aktivni status i uloge.
-Za dobijanje tek dodeljene uloge može biti potrebna nova prijava zbog HTTP provere
-uloga iz sesije. Evidencija pristupa ne briše se deaktivacijom korisnika/resursa.
+Promena uloga/statusa/lozinke opoziva stare sesije preko verzije u bazi pri sledećem zahtevu; potrebna je nova prijava. Servis dodatno proverava trenutno stanje. Evidencija pristupa ne briše se deaktivacijom korisnika/resursa.
+
+Pre pokretanja nove verzije primeniti i migraciju 005 i administratorski postupak 006; detalji u docs/security-review.adoc. Podrazumevani ddl-auto je validate.

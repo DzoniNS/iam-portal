@@ -36,6 +36,10 @@ public class User {
     @Column(name = "password_hash", length = 255)
     private String passwordHash;
 
+    @Column(name = "security_version", nullable = false)
+    @org.hibernate.annotations.ColumnDefault("0")
+    private long securityVersion;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private AccountStatus status = AccountStatus.ACTIVE;
@@ -66,17 +70,20 @@ public class User {
         this.manager = manager;
     }
 
-    public void addRole(Role role) { roles.add(Objects.requireNonNull(role)); }
-    public void deactivate() { status = AccountStatus.INACTIVE; }
-    public void activate() { status = AccountStatus.ACTIVE; }
+    public void addRole(Role role) { if (roles.add(Objects.requireNonNull(role))) securityVersion++; }
+    public void deactivate() { if (status != AccountStatus.INACTIVE) securityVersion++; status = AccountStatus.INACTIVE; }
+    public void activate() { if (status != AccountStatus.ACTIVE) securityVersion++; status = AccountStatus.ACTIVE; }
 
     public void updateDetails(String username, String email, String fullName) {
+        if (!Objects.equals(this.username, username)) securityVersion++;
         this.username = Objects.requireNonNull(username);
         this.email = Objects.requireNonNull(email);
         this.fullName = Objects.requireNonNull(fullName);
     }
 
     public void replaceRoles(Set<Role> roles) {
+        Objects.requireNonNull(roles);
+        if (!this.roles.equals(roles)) securityVersion++;
         this.roles.clear();
         this.roles.addAll(Objects.requireNonNull(roles));
     }
@@ -86,6 +93,7 @@ public class User {
             throw new IllegalArgumentException("A BCrypt password hash is required");
         }
         passwordHash = hash;
+        securityVersion++;
     }
 
     @PreRemove
@@ -94,6 +102,7 @@ public class User {
     }
 
     public Long getId() { return id; }
+    public long getSecurityVersion() { return securityVersion; }
     public String getUsername() { return username; }
     public String getEmail() { return email; }
     public String getFullName() { return fullName; }

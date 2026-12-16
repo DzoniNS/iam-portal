@@ -1,0 +1,244 @@
+= Završna bezbednosna revizija i kvalitet
+
+Datum: 16. decembar 2026. Opseg: postojeći IAM Portal, sedam tabela, Java 21,
+Spring Boot 4.2.0. Pregledani su autentifikacija, HTTP i servisna pravila,
+entiteti, DTO-i, kontroleri, repozitorijumi, transakcije, šabloni, konfiguracija,
+testovi, dokumentacija i Git sadržaj. Ovo je razvojna revizija sa testovima,
+ne nezavisan penetracioni test niti potvrda potpune bezbednosti.
+
+== Nalazi i korekcije
+
+[cols="1,3,4",options="header"]
+|===
+|ID |Nalaz |Korekcija / status
+|SEC-01 |Stare sesije ostajale su prijavljene posle promene lozinke, statusa ili uloga.
+|users.security_version i SessionValidityFilter opozivaju zastarelu sesiju pre HTTP autorizacije; CurrentUser proverava verziju i u servisima.
+|SEC-02 |iam_user je vlasnik svih sedam tabela i ima UPDATE/DELETE nad audit_logs.
+|Administratorski postupak 006 prenosi vlasništvo i ograničava prava. Proveren u izolovanoj bazi, NIJE primenjen na iam_db. Ostaje obavezan ručni korak.
+|SEC-03 |Hibernate update zahteva preširoka DDL prava, SQL ispis je bio uključen.
+|Podrazumevano ddl-auto=validate i show-sql=false. Migracije izvršava vlasnik/administrator, ne aplikacija.
+|SEC-04 |Administracija resursa zaključavala je samo resurse, bez serijalizacije sa opozivom administratorske uloge.
+|ResourceService uzima korisnički lock (201,1), zatim resursni (201,2); proverava aktuelnog administratora nakon zaključavanja. Regresioni konkurentni test.
+|SEC-05 |Van audit pregleda broj stranice nije imao gornju granicu.
+|Jedinstvena validacija 0–100000 za paginirane servise; negativni i preveliki zahtevi vraćaju 400. Pozitivni ID-jevi rukovodioca/uloga validiraju se u DTO-u.
+|SEC-06 |Nisu bili eksplicitno zadati CSP, Referrer-Policy i session cookie politika.
+|CSP ograničava skripte na isti origin, zabranjuje objekte i uokviravanje; no-referrer, HttpOnly, SameSite=Lax, cookie-only sesije i 30 minuta neaktivnosti.
+|SEC-07 |Boot BOM je uključivao Tomcat 11.0.27, a dostupne su novije bezbednosne ispravke.
+|Sva tri Tomcat embed modula ažurirana na 11.0.30. Spring Boot ostaje 4.2.0.
+|===
+
+== Autentifikacija i opoziv sesija
+
+DatabaseUserDetailsService čita PostgreSQL nalog i uloge u transakciji.
+BCrypt faktor je 12, lozinke imaju 12 znakova do 72 UTF-8 bajta pri postavljanju.
+Spring uklanja hash iz principal objekta posle prijave. Neaktivni nalozi i nalozi
+bez hash-a ne mogu se prijaviti; poruka ne otkriva koji deo kredencijala je pogrešan.
+Login menja ID postojeće sesije. Odjava je POST sa CSRF, poništava sesiju i cookie.
+
+security_version nije JPA @Version: to je monotoni broj za opoziv sesija.
+Promena lozinke, stvarna promena statusa ili skupa uloga i promena korisničkog
+imena povećavaju ga u entitetu. Početno kreiranje može imati verziju veću od nule;
+broj nema poslovno značenje. Glavna tabela dobija samo ovu dodatnu kolonu.
+Izmena verzije i poslovni/audit upisi su u istoj transakciji. Rollback zato ne
+opoziva postojeće sesije. Deaktivacija pa reaktivacija ne vraća stare sesije.
+
+Pri svakom zahtevu sa PortalUserDetails principal-om filter proverava ID, aktivan
+status i verziju u bazi, bez čitanja ili zadržavanja hash-a. Nevažeća sesija se
+poništava i vraća /login?expired. POST se ne ponavlja automatski.
+Provera je pre AuthorizationFilter-a; CSRF i POST odjava zadržavaju svoj raniji
+redosled. Neispravan CSRF može biti odbijen pre provere sesije.
+Novi zahtev posle opoziva ne dobija stare privilegije. Već započet read-only
+odgovor ne može biti retroaktivno povučen. Poslovni upisi proveravaju stanje
+pod zajedničkim transakcijskim zaključavanjem.
+
+Rešenje ne koristi lokalni registar sesija i važi na više instanci koje čitaju
+istu primarnu PostgreSQL bazu, bez zastarelog keša/read replike. Same HTTP sesije
+ostaju u memoriji pojedinačnog servlet kontejnera: za budući klaster potrebni su
+sticky sessions ili zajedničko skladište sesija i dosledna HTTPS/proxy konfiguracija.
+Nema automatske migracije postojećih serijalizovanih sesija između izdanja.
+Direktni administratorski SQL za uloge/lozinku mora u istoj transakciji povećati
+security_version; za status filter dodatno proverava ACTIVE. Ne zaobilaziti servise.
+
+Cookie Secure je false samo zbog lokalnog HTTP razvoja; za HTTPS postaviti
+IAM_COOKIE_SECURE=true. HttpOnly i SameSite=Lax su eksplicitni; cookie-only
+tracking sprečava session ID u URL-u. Stvarni HTTP odgovor u browser okruženju
+potvrdio je HttpOnly i SameSite=Lax. HTTPS kolačić i proxy nisu provereni na
+produkcijskoj infrastrukturi. HSTS na secure zahtevu pokriven je MockMvc testom.
+
+== Autorizacija i ranjivosti
+
+Postojeća HTTP matrica i @PreAuthorize ostaju na snazi. UserService zahteva
+aktuelnog IAM_ADMIN; RequestService proverava vlasništvo, neposrednog rukovodioca,
+trenutnu MANAGER/IT_SECURITY ulogu, zabranu samoodlučivanja i dozvoljene statuse.
+AUDITOR čita tuđe zahteve, audit i statistiku; kao svaki aktivan korisnik može
+podnositi/povući svoje zahteve. IAM_ADMIN bez MANAGER/IT_SECURITY ne odlučuje.
+Kombinovane uloge ne zaobilaze zabranu sopstvenih odluka. Sve te putanje imaju
+postojeće HTTP/servisne regresione testove, uključujući direktnu promenu ID-ja.
+
+SQL/JPQL korisnički parametri vezuju se parametrizovano. Konkatenacije u
+StatisticsRepository biraju samo interne konstantne fragmente, ne korisnički SQL.
+SQL payload u pretrazi proveren je kao podatak. LIKE džokeri nisu SQL injection;
+pretraga je ograničena po dužini i ovlašćenom opsegu.
+Thymeleaf koristi escaped th:text/th:field. Nije nađen th:utext, eval ili innerHTML
+za korisnički sadržaj. Regresioni test čuva script tekst u imenu/opisu i proverava
+escaped prikaz. CSP ne dozvoljava inline JavaScript; unsafe-inline je ograničen
+na CSS zbog postojećih dinamičkih visina grafikona. To nije potpuna zaštita od XSS.
+
+Kontroleri vezuju posebne DTO-e i eksplicitne allowedFields, ne JPA entitete.
+Status, izvršilac, security_version i hash nisu polja korisničke forme.
+Proizvoljan requesterId se ignoriše i vlasnik dolazi iz sesije.
+Preusmeravanja su interne konstantne rute ili ruta sa numeričkim ID-jem.
+Neuspešna prijava, greške baze i neispravni parametri ne prikazuju SQL/stacktrace;
+server.error uključivanje detalja eksplicitno je isključeno. Nema lozinki u
+poslovnim logovima ili auditu. Standardni tehnički log može sadržati putanju,
+klasu ili SQL opis greške; pristup logovima treba ograničiti.
+
+== Audit i postupak za glavnu bazu
+
+Read-only pregled glavne iam_db potvrdio je: sedam tabela, sve poseduje iam_user,
+koji nije superuser, nema CREATEROLE/CREATEDB/REPLICATION/BYPASSRLS, ali kao vlasnik
+može menjati audit. REVOKE sam po sebi nije dovoljan za vlasnika.
+
+Ručno, u pgAdmin-u kao PostgreSQL administrator (na primer postgres):
+
+. Zaustaviti aplikaciju i izabrati bazu iam_db u Query Tool-u.
+. Izvršiti `docs/database/005_session_security_version.sql`.
+. Izvršiti `docs/database/006_application_privileges.sql` kao celinu.
+. Proveriti upitima ispod da je iam_owner vlasnik, a iam_user samo ograničeni nalog.
+. Pokrenuti novu aplikaciju uz postojeću IAM_DB_PASSWORD; lozinka se ne menja.
+
+Ne pokretati schema.sql nad postojećim podacima. Za praznu bazu prvo administrator
+kreira sedam tabela pomoću schema.sql, zatim primenjuje privilegije iz 006.
+Nova aplikacija koristi validate i bez migracije 005 neće uspešno pokrenuti JPA.
+
+[source,sql]
+----
+SELECT current_database(), current_user;
+SELECT tablename, tableowner FROM pg_tables WHERE schemaname='public';
+SELECT has_table_privilege('iam_user','public.audit_logs','SELECT') AS can_read,
+       has_table_privilege('iam_user','public.audit_logs','INSERT') AS can_append,
+       has_table_privilege('iam_user','public.audit_logs','UPDATE') AS can_update,
+       has_table_privilege('iam_user','public.audit_logs','DELETE') AS can_delete,
+       has_table_privilege('iam_user','public.audit_logs','TRUNCATE') AS can_truncate;
+----
+
+Očekivano: iam_owner; true, true, false, false, false. Skripta prenosi i vlasništvo
+baze/public šeme, uklanja javna prava, uskraćuje CREATE i privilegovana članstva,
+ostavlja samo potrebne upise i USAGE/SELECT sekvenci. Nema lozinki, novih tabela
+ni brisanja redova. Promene su transakcijske i ponovljive; postojeća povišena
+prava aplikacionog naloga izazivaju prekid i zahtevaju administratorski pregled.
+
+AuditDatabaseProtectionTest proverava SQL postupak sa promenjenim imenima uloga,
+uključujući stvarni session_user ograničenog naloga. SELECT/INSERT rade;
+UPDATE/DELETE/TRUNCATE/ALTER/DROP, SET ROLE vlasnika, CREATE i setval su blokirani.
+Pokušaj GRANT ne dodeljuje UPDATE. Promene testa se vraćaju rollback-om.
+Dodatno, ceo browser workflow radio je sa zasebnim ograničenim SQL nalogom.
+
+Vlasnik baze/tabele i PostgreSQL superuser su van ove granice zaštite: mogu
+promeniti privilegije ili podatke. Kompromitovan aplikacioni SQL nalog može
+ubaciti lažne nove audit događaje i menjati druge podatke za koje ima pravo;
+ovo nije kriptografski potpisan ni udaljeni neizmenljivi audit.
+Poslovne promene korisnika, uloga, rukovodilaca, lozinki, resursa i svih pet
+workflow koraka imaju transakcioni audit. Demo punjenje, prijava/odjava i neuspešni
+pokušaji nisu postojeći poslovni audit događaji; nisu uvedene nove funkcionalnosti.
+
+== Integritet i održavanje
+
+Zadržani su UNIQUE, FK, CHECK, @Version na zahtevima i zajednički advisory lock-ovi.
+Korisnički lock prethodi resursnom svuda gde je potrebno oba. Testovi pokrivaju
+duple zahteve/grantove, paralelne odluke/povlačenje, poslednjeg administratora,
+cikluse i rollback poslovne promene sa auditom. Nema novih indeksa bez razloga.
+security_version provera ide po postojećem primarnom ključu users.
+
+open-in-view ostaje false. DTO se formira u transakciji. Audit EntityGraph i
+agregacije u bazi su zadržani. RequestView može napraviti dodatne upite za
+pojedine grantove/relacije unutar stranice od 20 redova; liste opcija rukovodilaca
+i resursa učitavaju ceo katalog. To ostaje ograničenje za veliki obim podataka,
+bez nepotrebnog refaktorisanja studentskog projekta.
+Nije dodata nova runtime biblioteka; JaCoCo je build plugin. Postojeći Thymeleaf
+security extras trenutno nije korišćen u šablonima i nije bio predmet šireg
+uklanjanja zavisnosti. Hibernate poruka da nema JTA platforme očekivana je za
+lokalne Spring/JDBC transakcije; ne zahteva uključivanje distribuiranih transakcija.
+
+== Zavisnosti i pouzdani izvori
+
+Provereni su stvarni JAR-ovi: Spring Boot 4.2.0, Spring Framework 7.1.0,
+Spring Security 7.2.0, Hibernate 7.4.15.Final, pgJDBC 42.7.14,
+Thymeleaf 3.1.7.RELEASE i Tomcat 11.0.30 nakon korekcije.
+Zvanična Apache lista objavljuje ispravke u 11.0.30 za verzije do 11.0.29,
+uključujući HTTP/2 i async probleme. Portal ne uključuje WebDAV, klaster ili
+HTTP/2 konfiguraciju, ali je ugrađeni server ažuriran preventivno:
+https://tomcat.apache.org/security-11.html[Apache Tomcat bezbednosne objave].
+
+pgJDBC 42.7.14 je ispravljena verzija za CVE-2026-107314, a posebni requireAuth
+uslov iz objave nije konfigurisan u projektu:
+https://jdbc.postgresql.org/security/[pgJDBC bezbednost].
+Spring Security 7.2.0 nije u navedenim pogođenim opsezima pregledanih novembarskih
+objava CVE-2026-59273, 59329, 59331, 59333 i 59330:
+https://spring.io/security/[Spring objave],
+https://spring.io/security/cve-2026-59331/[primer pogođenih verzija].
+Nije izvršen kompletan automatski SCA/NVD sken svih tranzitivnih zavisnosti i JDK-a;
+ne tvrdi se da sve zavisnosti nemaju poznate ranjivosti.
+JaCoCo 0.8.14 podržava Java 21; agent, report i check rade u Maven-u:
+https://www.jacoco.org/jacoco/trunk/doc/maven.html[JaCoCo Maven dokumentacija],
+https://github.com/jacoco/jacoco/releases[JaCoCo izdanja].
+
+== Testiranje i stvarni browser
+
+Kompletni rezultati i pokrivenost nalaze se u `docs/test-results.md`.
+Svi JUnit, integracioni i security testovi pokreću se kroz Surefire tokom
+clean verify. IntegrationTest klase se izvršavaju kao deo tog skupa, ne kao
+poseban neizvršen Failsafe skup. JaCoCo report generiše HTML/XML/CSV;
+check zahteva najmanje 80% linija celog aplikacionog Java koda, bez isključenja.
+
+Browser provera je zasebna od MockMvc testova: Chromium, port 8081, iam_test,
+pet fiktivnih naloga, slučajna lozinka samo u memoriji, validate šema i ograničen
+iam_browser_app nalog. Izvršeno: Stefan podnosi, Bojan odobrava, Nikola realizuje
+i vidi grant/audit; Stefan podnosi drugi zahtev, Filip odbija uz razlog;
+Milan čita detalje/audit/statistiku bez dugmadi za izmene i dobija 403 za
+administraciju; Stefan podnosi treći zahtev i povlači ga uz potvrdu.
+Rezultat baze: COMPLETED=1, REJECTED=1, REVOKED=1, access_grants=1.
+Proverena POST odjava između naloga. Console na završnoj login stranici nema
+poruka; to nije iscrpan pregled svakog mrežnog odgovora. Opoziv sesija, kombinacije
+uloga i konkurencija provereni su automatizovanim HTTP/servisnim testovima.
+Privremena aplikacija i PostgreSQL testni server su zaustavljeni. Brojevi redova
+i MD5 otisci sadržaja svih sedam tabela glavne iam_db jednaki su pre i posle
+revizije; u izveštaj nisu izloženi sadržaj redova ni kredencijali.
+
+== Git i poverljivi podaci
+
+Pregledano 246 jedinstvenih istorijskih tekstualnih blob-ova iz svih Git grana
+i završnih 120 tekstualnih datoteka radnog stabla (uključujući dokumentaciju). Provera je tražila privatne
+ključeve, tipične tokene, BCrypt hash-eve i tačne postojeće IAM tajne iz okruženja,
+bez ispisivanja njihovih vrednosti. Nisu pronađena poklapanja. Regex/poznate
+vrednosti nisu garancija odsustva svake moguće tajne.
+Postojeći snimci prikazuju fiktivne naloge i praznu login lozinku; ne sadrže
+vidljive kredencijale. .gitignore isključuje lokalni IDE, okruženje, logove,
+testni klaster, target, ključeve i dump datoteke. Environment vrednosti nisu
+upisivane u Git, dokumente ili izveštaje; testni parametri su slučajni/sintetički.
+
+Git istorija sadrži ličnu e-mail adresu autora. Istorija nije prepisivana.
+Pre javnog objavljivanja razmotriti privatnu/noreply adresu za buduće commit-e;
+uklanjanje stare adrese zahteva posebno dogovoreno prepisivanje istorije.
+Ako se naknadno pronađe tajna: prvo opoziv/rotacija, zatim kontrolisana sanacija
+istorije i kopija; samo brisanje iz poslednjeg commit-a nije dovoljno.
+Projekat nije objavljen na GitHub-u.
+
+== Preostala ograničenja i demonstracija
+
+Glavna baza ostaje nezaštićena od izmene audita njenim aplikacionim vlasnikom
+dok administrator ne primeni 006. Nova verzija zahteva migraciju 005.
+Nema TLS terminacije, rate limiting-a, 2FA, samostalnog resetovanja lozinke,
+audita prijava ili spoljne IAM integracije. Pristup je simuliran.
+Nema optimističke provere verzije otvorenih korisničkih/resursnih formi;
+kasniji validan upis može prepisati raniji. Zaključavanja čuvaju invarijante,
+ali serijalizuju upise i ograničavaju propusnost.
+
+Posle SQL koraka pokrenuti `.\mvnw.cmd spring-boot:run` i otvoriti
+http://localhost:8080/login. Demo parametri su u docs/security.adoc.
+Pratiti uloge i rute iz docs/workflow.adoc; za demonstraciju opoziva koristiti
+dva nezavisna browser profila: prijaviti probnog korisnika, kao administrator
+promeniti njegovu ulogu ili resetovati lozinku i u staroj sesiji otvoriti /resources.
+Očekuje se /login?expired; nova prijava koristi novu lozinku/uloge.
+Za deaktivaciju probni nalog više ne može da se prijavi; reaktivacija ne vraća
+staru sesiju. Ne deaktivirati stvarne korisnike radi demonstracije.

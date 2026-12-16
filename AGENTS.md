@@ -72,3 +72,20 @@ Ne prosleđivati proizvoljan audit details u DTO/UI: dozvoljeni su samo poznati
 strukturirani podaci bez tajni. Agregacije izvršavati u bazi, uz ograničene liste
 rezultata. Vremenski filteri i dnevne statistike koriste UTC; poslednjih 30 dana
 obuhvata danas i prethodnih 29 dana. Ne menjati workflow radi izveštavanja.
+
+## Završna bezbednosna pravila
+Promene lozinke, statusa, korisničkog imena i uloga moraju povećati users.security_version
+u istoj transakciji. SessionValidityFilter proverava verziju pre HTTP autorizacije;
+CurrentUser je proverava u servisima. Ne uvoditi keš koji bi produžio stara ovlašćenja.
+Direktne administratorske SQL promene moraju poštovati isti opoziv sesija.
+Pri mutaciji korisnički advisory lock (201,1) prethodi resursnom (201,2).
+Aplikacija koristi ddl-auto=validate, bez SQL ispisa; migracije radi administrator.
+Zaštita audit zapisa u bazi zahteva odvojeno vlasništvo i prava iz SQL 006;
+aplikacionom nalogu ne dodeljivati vlasništvo, UPDATE/DELETE/TRUNCATE nad audit_logs
+ni članstvo u vlasničkoj ulozi. Vlasnik i superuser ostaju izvan ove granice zaštite.
+Za HTTPS postaviti IAM_COOKIE_SECURE=true; ne isključivati HttpOnly, CSRF ili
+session fixation zaštitu. Zastarela sesija se ne koristi za automatsko ponavljanje POST-a.
+JaCoCo verify meri sav aplikacioni Java kod i zahteva najmanje 80% linija, bez
+neopravdanih isključenja. Funkcionalnu matricu voditi odvojeno od pokrivenosti koda.
+SQL 005 i 006 provereni su u iam_test; njihova primena u glavnoj bazi je ručni
+administratorski korak opisan u docs/security-review.adoc.

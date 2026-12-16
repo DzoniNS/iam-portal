@@ -96,3 +96,6 @@ Nema izvoza izveštaja, automatskog osvežavanja, istorijskih snimaka statistike
 ni analitike po proizvoljno izabranom periodu. Grafik dnevnog broja je fiksnih 30 dana.
 Izvršilac se prikazuje prema trenutnom korisničkom imenu; stara imena se ne čuvaju.
 Nepoznati slobodni tekst iz audit details se namerno ne prikazuje.
+
+
+Od bezbednosne revizije promena uloga/statusa/lozinke automatski odbija staru sesiju pri sledećem zahtevu i zahteva novu prijavu. Ovaj mehanizam, migracije i aktuelne provere opisani su u docs/security-review.adoc.

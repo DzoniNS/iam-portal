@@ -20,6 +20,8 @@ public class CurrentUser {
         var user = users.findById(principal.getId())
             .orElseThrow(() -> new AccessDeniedException("Nalog nije dostupan."));
         if (user.getStatus() != AccountStatus.ACTIVE) throw new AccessDeniedException("Nalog nije aktivan.");
+        if (user.getSecurityVersion() != principal.getSecurityVersion())
+            throw new AccessDeniedException("Podaci naloga su promenjeni. Prijavite se ponovo.");
         return user;
     }
 

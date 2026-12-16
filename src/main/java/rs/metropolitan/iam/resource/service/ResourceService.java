@@ -84,11 +84,14 @@ public class ResourceService {
             AuditSubjectType.RESOURCE, id);
     }
 
-    private void lock() { jdbc.execute("select pg_advisory_xact_lock(201, 2)"); }
+    private void lock() {
+        jdbc.execute("select pg_advisory_xact_lock(201, 1)");
+        jdbc.execute("select pg_advisory_xact_lock(201, 2)");
+    }
 
     private Page<ResourceView> search(String q, Boolean active, int page) {
         return resources.search(InputValidation.search(q), active,
-            PageRequest.of(Math.max(page, 0), 20, Sort.by("name"))).map(this::view);
+            PageRequest.of(InputValidation.page(page), 20, Sort.by("name"))).map(this::view);
     }
 
     private ITResource find(Long id) {

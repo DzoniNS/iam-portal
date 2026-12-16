@@ -187,6 +187,8 @@ class ReportingIntegrationTest extends rs.metropolitan.iam.IsolatedPostgresTest 
     @Test void dashboardsRefreshRolesAndRejectInactiveSessions() {
         login("admin"); assertNotNull(dashboard.get().global());
         tx.executeWithoutResult(s -> users.findById(ids.get("admin")).orElseThrow().replaceRoles(Set.of()));
+        assertThrows(AccessDeniedException.class, () -> dashboard.get());
+        login("admin");
         assertNull(dashboard.get().global()); assertTrue(dashboard.get().roles().isEmpty());
         assertThrows(AccessDeniedException.class, () -> statistics.global());
         tx.executeWithoutResult(s -> users.findById(ids.get("admin")).orElseThrow().deactivate());

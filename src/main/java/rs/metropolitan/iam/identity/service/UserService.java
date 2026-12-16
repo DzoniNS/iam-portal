@@ -42,7 +42,7 @@ public class UserService {
     public Page<UserView> search(String q, AccountStatus status, Long roleId, int page) {
         current.admin();
         return users.search(InputValidation.search(q), status, roleId,
-            PageRequest.of(Math.max(page, 0), 20, Sort.by("username"))).map(this::view);
+            PageRequest.of(InputValidation.page(page), 20, Sort.by("username"))).map(this::view);
     }
 
     public UserView get(Long id) { current.admin(); return view(find(id)); }

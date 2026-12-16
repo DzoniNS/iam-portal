@@ -35,7 +35,7 @@ Svaka administrativna izmena korisnika uzima PostgreSQL transakcijski advisory
 lock (201, 1) pre čitanja aktuelnog administratora i hijerarhije. Time su
 provera poslednjeg administratora i kontrola ciklusa zaštićene i od
 istovremenih zahteva iz više instanci aplikacije.
-Resursi koriste zasebni lock (201, 2). To je jednostavno rešenje za obim
+Resursi sada uzimaju korisnički lock (201, 1), zatim resursni (201, 2), da opoziv uloga ne može preteći proveru ovlašćenja. To je jednostavno rešenje za obim
 studentskog projekta; svi upisi u odgovarajućem modulu su serijalizovani.
 
 Rukovodilac mora biti postojeći korisnik; nije uveden dodatni zahtev da već ima
@@ -121,10 +121,12 @@ servisnu autorizaciju, konkurentne upise i rollback pri neuspehu audita.
 == Ograničenja
 
 Workflow, vlasništvo, podređenost i zabrana sopstvenih odluka implementirani su i opisani u docs/workflow.adoc. Audit pregled i statistika opisani su u docs/reporting.adoc. Produkcione integracije ne postoje.
-Postojeće sesije nisu globalno poništene posle resetovanja lozinke/deaktivacije;
-novi administrativni i kataloški servisi proveravaju trenutno stanje baze.
+Posle resetovanja lozinke, promene uloga ili statusa security_version poništava stare sesije pri sledećem zahtevu; servisi dodatno proveravaju trenutno stanje baze.
 Ime i uloge prikazani na Dashboard-u čitaju se iz trenutnog stanja baze.
 Audit nije zaštićen od direktnog SQL-a korisnika koji ima privilegije vlasnika baze.
 Nema optimističkog konflikta za dve forme otvorene pre izmene: kasniji validan
 upis može prepisati ranije podatke, ali ne može zaobići administratorska
 pravila i cikluse jer ih servis ponovo proverava pod transakcijskim lock-om.
+
+
+Administratorsko ograničenje audit SQL privilegija i prelazak na validate: docs/security-review.adoc. Obavezno primeniti 005 i 006 pre završne demonstracije.

@@ -1,10 +1,46 @@
 # IAM Portal — status projekta
 
-Ažurirano: 11. decembar 2026. Završena faza vizuelnog unapređenja interfejsa.
+Ažurirano: 16. decembar 2026. Završena bezbednosna revizija i automatizovano testiranje; ručna primena SQL zaštite glavne baze ostaje otvorena.
 Java 21, Spring Boot 4.2.0, PostgreSQL 19; modularni monolit sa tri sloja, paket rs.metropolitan.iam.
 Komunikacija, dokumentacija i korisnički interfejs su na srpskom jeziku, latinicom, u UTF-8.
 
-## Vizuelno unapređenje interfejsa
+## Bezbednosna revizija i kvalitet
+- Opoziv sesija preko users.security_version: promena statusa, lozinke, uloga ili
+  korisničkog imena poništava staru sesiju pri sledećem zahtevu. Filter radi pre HTTP
+  autorizacije; CurrentUser proverava verziju i unutar poslovnih servisa.
+- Zadržani BCrypt 12, CSRF i POST odjava; eksplicitni session fixation, cookie-only
+  sesije, HttpOnly, SameSite=Lax, timeout 30 minuta, CSP i no-referrer.
+- Podrazumevani ddl-auto=validate, SQL ispis isključen, greške bez tehničkih detalja.
+- ResourceService zaključava korisničko pa resursno stanje radi konkurentnog opoziva
+  administratorske uloge. Dodate granice paginacije i validacija ID-jeva forme.
+- Tomcat 11.0.27 → 11.0.30 prema zvaničnim bezbednosnim objavama; Boot ostaje 4.2.0.
+- SQL 005 dodaje jedinu novu kolonu security_version. SQL 006 prenosi vlasništvo
+  na NOLOGIN iam_owner i ograničava iam_user, posebno audit na SELECT/INSERT.
+  Oba postupka su proverena u izolovanoj bazi. NISU primenjena na glavnu iam_db.
+  Nova verzija zahteva 005 pre pokretanja; 006 izvršava PostgreSQL administrator.
+- **clean verify: 155 testova, 0 neuspeha, 0 grešaka, 0 preskočenih; BUILD SUCCESS.**
+- JaCoCo bez isključenja: linije 819/848 (96,58%), grane 358/410 (87,32%),
+  metode 318/331 (96,07%), klase 57/57 (100%). Maven verify zahteva 80% linija.
+  HTML: target/site/jacoco/index.html; XML: target/site/jacoco/jacoco.xml.
+- Privremena funkcionalna matrica: 48/48 zahteva ima povezanu uspešnu automatizovanu
+  proveru. Zvanična fakultetska lista nije dostupna; ovo nije procenat iscrpljenih scenarija.
+- Stvarni Chromium workflow: Stefan podnosi, Bojan odobrava, Nikola realizuje,
+  Filip odbija drugi zahtev, Milan čita bez administracije, Stefan povlači treći.
+  Aplikacija je koristila ograničen SQL nalog u iam_test, uz potvrđene HttpOnly/Lax kolačiće.
+- Potvrđeno sedam tabela. Testna aplikacija i server su zaustavljeni. Glavna baza,
+  lozinke i demo podaci nisu menjani; isti brojevi redova i otisci svih sedam tabela
+  potvrđeni su pre/posle. Glavna aplikacija nije restartovana.
+- Git provera nije našla tajne po proveravanim obrascima/poznatim IAM vrednostima;
+  istorija sadrži ličnu e-mail adresu autora. Istorija nije prepisivana, nema GitHub objave.
+- Novi fajlovi: security/SessionValidityFilter.java, security/AuditDatabaseProtectionTest.java,
+  docs/database/005_session_security_version.sql, 006_application_privileges.sql,
+  docs/security-review.adoc, docs/test-results.md i docs/requirements-traceability.md.
+  Izmene su u User/PortalUserDetails/CurrentUser, sigurnosnoj konfiguraciji, validaciji,
+  servisnim zaključavanjima, Maven-u, postojećim testovima, login poruci i dokumentaciji.
+- Detaljni nalazi, SQL uputstva i ograničenja: docs/security-review.adoc.
+  Procenti po modulima: docs/test-results.md. Matrica: docs/requirements-traceability.md.
+
+## Prethodna faza: vizuelno unapređenje interfejsa
 - Tamnoplava bočna navigacija, svetla radna površina, bele kartice i pregledne tabele.
 - Zajednički Thymeleaf raspored, zaglavlje, korisnički profil, navigacija prema ulogama,
   aktivna stavka, poruke, statusi, ikonice i paginacija.
@@ -70,7 +106,7 @@ Komunikacija, dokumentacija i korisnički interfejs su na srpskom jeziku, latini
 - Testovi su izvršeni isključivo na 127.0.0.1:55432/iam_test. Testni server je zaustavljen.
 - Sedam tabela potvrđeno i u testnoj i u glavnoj bazi. Migracija 004 dodaje samo
   idx_requests_submitted; primenjena je u iam_db. Otisci svih redova pre i posle su isti.
-- Trenutna iam_db ima 5 korisnika, 0 resursa, 0 zahteva i 0 audit zapisa; prikazi će
+- Na kraju prethodne faze iam_db je imala 5 korisnika, 0 resursa, 0 zahteva i 0 audit zapisa; prikazi će
   zato imati nule dok korisnik ne pokrene opcioni demo profil i izvrši workflow.
 - Postojeći korisnički odnosi i lozinke nisu menjani. Aplikacija nije restartovana.
 
@@ -91,7 +127,9 @@ Komunikacija, dokumentacija i korisnički interfejs su na srpskom jeziku, latini
 - Aplikacija na portu 8080 nije restartovana; za nove funkcionalnosti pokrenuti novu verziju.
 
 ## Model baze
-Nova izmena ove faze je samo indeks idx_requests_submitted(submitted_at), zbog opsega
+Aktuelna revizija dodaje security_version u users; SQL 005 i 006 se ručno primenjuju u glavnoj bazi. Sedam tabela ostaje nepromenjeno po broju.
+
+Prethodna faza izveštavanja dodala je indeks idx_requests_submitted(submitted_at), zbog opsega
 30 dana nezavisno od statusa. Nema novih tabela ni kolona; detalji su u docs/reporting.adoc.
 
 Promene prethodne workflow faze:
@@ -116,12 +154,13 @@ zajedničkim PostgreSQL transakcijskim zaključavanjem. SQL: docs/database/schem
 | b07974f | Implement access fulfillment and workflow integration tests |
 | af56ba0 | Implement searchable audit history and access controls |
 | b4751df | Add role-based dashboard and system statistics |
-| Završni commit ove faze | Refine enterprise IAM portal interface and reusable UI components |
+| 3e21bd5 | Refine enterprise IAM portal interface and reusable UI components |
+| Završni commit ove faze | Harden IAM security and add comprehensive test coverage |
 
 Poslednji red označava commit koji sadrži ovu verziju dokumenta; ID daje
-`git log -1 --oneline feature/ui-refinement`. Faza se isporučuje spajanjem
-feature/ui-refinement u develop nakon uspešnih provera. Bez GitHub objavljivanja.
-Ukupno trinaest smislenih razvojnih commit-a nakon ove faze.
+`git log -1 --oneline feature/security-quality-review`. Faza se isporučuje spajanjem
+feature/security-quality-review u develop nakon uspešnih provera. Bez GitHub objavljivanja.
+Ukupno četrnaest smislenih razvojnih commit-a nakon ove faze.
 
 ## Datoteke faze audit/statistika
 Nove datoteke (Java putanje od src/main/java/rs/metropolitan/iam):
@@ -199,8 +238,7 @@ Detaljna uputstva, odbijanje, povlačenje, promenljive okruženja i migracije: d
 - Realizacija je simulacija; nema spoljnih integracija ni ukidanja već dodeljenih prava.
 - Nema dvostepenog odobravanja: dovoljna je odluka nadležnog rukovodioca ili IT bezbednosti.
 - Nema 2FA, ograničenja učestalosti prijava niti samostalnog resetovanja lozinke.
-- Sesije se ne poništavaju globalno; servisi proveravaju trenutno stanje baze.
-  Nova prijava može biti potrebna za tek dodeljenu ulogu zbog HTTP zaštite; početna stranica proverava uloge iz baze.
+- Stare sesije se odbijaju pri sledećem zahtevu preko verzije u bazi; već započet read-only odgovor ne može se retroaktivno povući. Za više instanci ostaje organizovanje HTTP sesija i HTTPS/proxy podešavanja.
 - Zajednička zaključavanja daju jednostavnu zaštitu, ali serijalizuju upise i ograničavaju propusnost.
 - Direktni SQL može zaobići servisna pravila; nema okidača za poslovni workflow.
 - Već odobrene odluke ostaju istorijske i posle promene rukovodioca.
@@ -209,6 +247,6 @@ Detaljna uputstva, odbijanje, povlačenje, promenljive okruženja i migracije: d
 - Izvršilac se prikazuje sa trenutnim korisničkim imenom; nema istorije starih imena.
 - Nema izvoza ni automatskog osvežavanja izveštaja; dnevni grafikon prikazuje fiksnih 30 UTC dana.
 - Vizuelna provera obavljena je u Chromium-u; nisu provereni svi pregledači niti sprovedena potpuna WCAG revizija.
-- Sledeći zadatak: priprema završne demonstracije i dopuna dokumentacije za odbranu.
+- Sledeći zadatak: administratorska primena SQL 005 i 006, završna demonstracija i usklađivanje privremene matrice sa zvaničnim fakultetskim zahtevima.
 
 Ažurirati ovaj dokument nakon svake završene razvojne faze.

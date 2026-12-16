@@ -26,6 +26,6 @@ public class DatabaseUserDetailsService implements UserDetailsService {
         boolean hasPassword = user.getPasswordHash() != null && !user.getPasswordHash().isBlank();
         return new PortalUserDetails(user.getId(), user.getUsername(), user.getFullName(),
             hasPassword ? user.getPasswordHash() : "",
-            user.getStatus() == AccountStatus.ACTIVE && hasPassword, authorities);
+            user.getStatus() == AccountStatus.ACTIVE && hasPassword, authorities, user.getSecurityVersion());
     }
 }

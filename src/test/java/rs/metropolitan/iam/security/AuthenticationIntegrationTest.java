@@ -37,6 +37,8 @@ class AuthenticationIntegrationTest extends rs.metropolitan.iam.IsolatedPostgres
     @Autowired RoleRepository roles;
     @Autowired PasswordEncoder encoder;
     @Autowired EntityManager entityManager;
+    @Autowired rs.metropolitan.iam.identity.service.UserService service;
+    @Autowired DatabaseUserDetailsService details;
 
     private final String password = UUID.randomUUID().toString();
 
@@ -168,5 +170,94 @@ class AuthenticationIntegrationTest extends rs.metropolitan.iam.IsolatedPostgres
         entityManager.clear();
         mvc.perform(formLogin().user(user.getUsername()).password(password))
             .andExpect(authenticated().withUsername(user.getUsername()).withRoles("EMPLOYEE", "MANAGER", "AUDITOR"));
+    }
+
+    private MockHttpSession loginSession(User user) throws Exception {
+        return (MockHttpSession) mvc.perform(formLogin().user(user.getUsername()).password(password))
+            .andExpect(authenticated()).andReturn().getRequest().getSession(false);
+    }
+
+    private void asAdministrator() {
+        User admin = account(true);
+        users.findById(admin.getId()).orElseThrow().addRole(roles.findByName(RoleName.IAM_ADMIN)
+            .orElseGet(() -> roles.save(new Role(RoleName.IAM_ADMIN))));
+        entityManager.flush();
+        var principal = details.loadUserByUsername(admin.getUsername());
+        org.springframework.security.core.context.SecurityContextHolder.getContext().setAuthentication(
+            new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities()));
+    }
+
+    private void expired(MockHttpSession session) throws Exception {
+        entityManager.flush();
+        mvc.perform(get("/resources").session(session)).andExpect(redirectedUrl("/login?expired"))
+            .andExpect(unauthenticated()).andExpect(cookie().maxAge("JSESSIONID", 0));
+        assertTrue(session.isInvalid());
+    }
+
+    @Test void deactivationRevokesEveryExistingSessionEvenAfterReactivation() throws Exception {
+        User user = account(true);
+        var first = loginSession(user); var second = loginSession(user);
+        asAdministrator();
+        service.setActive(user.getId(), false);
+        service.setActive(user.getId(), true);
+        expired(first); expired(second);
+        loginSession(user);
+    }
+
+    @Test void administrativePasswordResetRevokesSessionAndOldPassword() throws Exception {
+        User user = account(true); var session = loginSession(user);
+        asAdministrator();
+        String replacement = UUID.randomUUID().toString();
+        service.resetPassword(user.getId(), replacement);
+        expired(session);
+        mvc.perform(formLogin().user(user.getUsername()).password(password)).andExpect(unauthenticated());
+        mvc.perform(formLogin().user(user.getUsername()).password(replacement)).andExpect(authenticated());
+    }
+
+    @Test void roleChangeInvalidatesOldSessionBeforeHttpAuthorization() throws Exception {
+        User user = account(true); var session = loginSession(user);
+        asAdministrator();
+        var view = service.get(user.getId());
+        var form = new rs.metropolitan.iam.identity.dto.UserForm();
+        form.setUsername(view.username()); form.setEmail(view.email()); form.setFullName(view.fullName());
+        Role auditor = roles.findByName(RoleName.AUDITOR).orElseGet(() -> roles.save(new Role(RoleName.AUDITOR)));
+        form.setRoleIds(java.util.Set.of(auditor.getId()));
+        service.update(user.getId(), form);
+        expired(session);
+        mvc.perform(formLogin().user(user.getUsername()).password(password))
+            .andExpect(authenticated().withRoles("AUDITOR"));
+    }
+
+    @Test void rolledBackSecurityChangeDoesNotInvalidateSession() throws Exception {
+        User user = account(true); var session = loginSession(user);
+        var connection = entityManager.unwrap(org.hibernate.Session.class);
+        connection.doWork(c -> {
+            var savepoint = c.setSavepoint();
+            try (var statement = c.prepareStatement("update users set security_version=security_version+1 where id=?")) {
+                statement.setLong(1, user.getId()); statement.executeUpdate();
+            }
+            c.rollback(savepoint);
+        });
+        mvc.perform(get("/resources").session(session)).andExpect(status().isOk());
+    }
+
+    @Test void loginRotatesSessionIdAndIgnoresUntrustedRedirect() throws Exception {
+        User user = account(true); var session = new MockHttpSession(); String previous = session.getId();
+        mvc.perform(post("/login").session(session).with(r -> {
+            r.setRequestedSessionId(previous); r.setRequestedSessionIdValid(true); return r;
+        }).with(csrf()).param("username", user.getUsername())
+            .param("password", password).param("redirect", "https://example.invalid"))
+            .andExpect(authenticated()).andExpect(redirectedUrl("/dashboard"));
+        assertNotEquals(previous, session.getId());
+    }
+
+    @Test void responseHeadersRestrictScriptsFramesAndReferrers() throws Exception {
+        mvc.perform(get("/login")).andExpect(header().string("X-Content-Type-Options", "nosniff"))
+            .andExpect(header().string("X-Frame-Options", "DENY"))
+            .andExpect(header().string("Referrer-Policy", "no-referrer"))
+            .andExpect(header().string("Content-Security-Policy", containsString("script-src 'self'")))
+            .andExpect(header().string("Cache-Control", containsString("no-store")));
+        mvc.perform(get("/login").secure(true))
+            .andExpect(header().string("Strict-Transport-Security", containsString("max-age=")));
     }
 }

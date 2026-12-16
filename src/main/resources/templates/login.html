@@ -6,6 +6,7 @@
 <div class="login-intro"><span class="eyebrow">DOBRO DOŠLI</span><h1>Prijava na portal</h1><p>Pristupite svom radnom prostoru.</p></div>
 <p class="message error" role="alert" th:if="${param.error}">Prijava nije uspela. Proverite podatke ili status naloga.</p>
 <p class="message success" role="status" th:if="${param.logout}">Uspešno ste se odjavili.</p>
+<p class="message error" role="alert" th:if="${param.expired}">Sesija više nije važeća. Prijavite se ponovo.</p>
 <form method="post" th:action="@{/login}">
 <div class="field"><label for="username">Korisničko ime</label><input id="username" name="username" autocomplete="username" required autofocus placeholder="Unesite korisničko ime"></div>
 <div class="field"><label for="password">Lozinka</label><input id="password" name="password" type="password" autocomplete="current-password" required placeholder="Unesite lozinku"></div>

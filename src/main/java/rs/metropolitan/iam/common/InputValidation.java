@@ -27,4 +27,9 @@ public class InputValidation {
         if (result.length() > 200) throw new BusinessException("Pretraga je predugačka.");
         return result;
     }
+
+    public static int page(int page) {
+        if (page < 0 || page > 100000) throw new BusinessException("Broj stranice mora biti između 0 i 100000.");
+        return page;
+    }
 }

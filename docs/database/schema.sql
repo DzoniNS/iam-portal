@@ -20,6 +20,7 @@ CREATE TABLE users (
     email varchar(254) NOT NULL,
     full_name varchar(160) NOT NULL,
     password_hash varchar(255),
+    security_version bigint NOT NULL DEFAULT 0,
     status varchar(20) NOT NULL CHECK (status IN ('ACTIVE', 'INACTIVE')),
     manager_id bigint,
     CONSTRAINT uk_users_username UNIQUE (username),

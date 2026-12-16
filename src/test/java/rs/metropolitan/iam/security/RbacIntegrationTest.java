@@ -29,6 +29,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc(print = MockMvcPrint.NONE)
 @Import({RbacIntegrationTest.Probes.class, SecurityConfig.class, rs.metropolitan.iam.web.PageController.class})
 class RbacIntegrationTest extends rs.metropolitan.iam.IsolatedPostgresTest {
+    @org.springframework.test.context.bean.override.mockito.MockitoBean org.springframework.jdbc.core.JdbcTemplate jdbc;
     @Autowired MockMvc mvc;
     @Autowired MethodProbe methods;
 

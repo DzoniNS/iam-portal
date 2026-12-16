@@ -110,6 +110,73 @@ class AdministrationIntegrationTest extends rs.metropolitan.iam.IsolatedPostgres
         return form;
     }
 
+    @Test void searchTreatsSqlPayloadAsDataAndTemplatesEscapeStoredHtml() throws Exception {
+        String payload = "<script>alert('xss')</script>";
+        var form = fresh("escaped-user"); form.setFullName(payload);
+        service.create(form, password);
+        assertEquals(0, service.search("' OR 1=1 --", null, null, 0).getTotalElements());
+        mvc.perform(get("/admin/users").with(authentication(auth("admin-fixture"))))
+            .andExpect(status().isOk()).andExpect(content().string(not(containsString(payload))))
+            .andExpect(content().string(containsString("&lt;script&gt;")));
+        var resource = resourceForm("escaped-resource"); resource.setDescription(payload);
+        login("admin-fixture");
+        resourceService.create(resource);
+        mvc.perform(get("/resources").with(authentication(auth("employee-fixture"))))
+            .andExpect(status().isOk()).andExpect(content().string(not(containsString(payload))))
+            .andExpect(content().string(containsString("&lt;script&gt;")));
+    }
+
+    @Test void oversizedAndNegativePagesFailWithoutDatabaseDetails() throws Exception {
+        for (String path : List.of("/admin/users", "/admin/resources", "/resources", "/requests/mine", "/admin/grants")) {
+            for (String page : List.of("-1", "2147483647")) {
+                mvc.perform(get(path).param("page", page).with(authentication(auth("admin-fixture"))))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(content().string(not(containsString("SQLException"))));
+            }
+        }
+    }
+
+    @Test void failedPasswordAuditRollsBackHashAndSecurityVersion() {
+        String hash = jdbc.queryForObject("select password_hash from users where id=?", String.class, employeeId);
+        Long version = jdbc.queryForObject("select security_version from users where id=?", Long.class, employeeId);
+        tx.executeWithoutResult(s -> doThrow(new IllegalStateException("Synthetic failure")).when(audit)
+            .record(any(), eq(AuditAction.PASSWORD_RESET), eq(AuditSubjectType.USER), eq(employeeId)));
+        assertThrows(IllegalStateException.class, () -> service.resetPassword(employeeId, UUID.randomUUID().toString()));
+        assertEquals(hash, jdbc.queryForObject("select password_hash from users where id=?", String.class, employeeId));
+        assertEquals(version, jdbc.queryForObject("select security_version from users where id=?", Long.class, employeeId));
+        assertEquals(0, jdbc.queryForObject("select count(*) from audit_logs where action='PASSWORD_RESET'", Integer.class));
+    }
+
+    @Test void resourceMutationWaitingForUserLockRejectsRevokedAdministrator() throws Exception {
+        Authentication old = auth("other-admin");
+        try (var pool = Executors.newSingleThreadExecutor()) {
+            Future<Boolean> attempt = tx.execute(status -> {
+                jdbc.execute("select pg_advisory_xact_lock(201, 1)");
+                Future<Boolean> result = pool.submit(() -> {
+                    SecurityContextHolder.getContext().setAuthentication(old);
+                    try { resourceService.create(resourceForm("revoked-admin")); return true; }
+                    catch (AccessDeniedException expected) { return false; }
+                    finally { SecurityContextHolder.clearContext(); }
+                });
+                boolean waiting = false;
+                for (int i = 0; i < 100; i++) {
+                    waiting = Boolean.TRUE.equals(jdbc.queryForObject(
+                        "select exists(select 1 from pg_stat_activity where datname='iam_test' " +
+                        "and wait_event='advisory' and query like '%pg_advisory_xact_lock(201, 1)%')", Boolean.class));
+                    if (waiting || result.isDone()) break;
+                    try { Thread.sleep(50); }
+                    catch (InterruptedException e) { Thread.currentThread().interrupt(); throw new IllegalStateException(e); }
+                }
+                assertTrue(waiting, "Resource mutation must wait for the user-state lock");
+                users.findById(secondAdminId).orElseThrow().replaceRoles(Set.of());
+                return result;
+            });
+            assertNotNull(attempt); assertFalse(attempt.get(10, TimeUnit.SECONDS));
+        }
+        assertEquals(0, jdbc.queryForObject("select count(*) from resources", Integer.class));
+        assertEquals(0, jdbc.queryForObject("select count(*) from audit_logs", Integer.class));
+    }
+
     @Test
     void createSearchFilterAndAudit() {
         Long id = service.create(fresh("new-user"), password);
@@ -369,7 +436,7 @@ class AdministrationIntegrationTest extends rs.metropolitan.iam.IsolatedPostgres
         service.setActive(employeeId, false);
         SecurityContextHolder.getContext().setAuthentication(old);
         assertThrows(AccessDeniedException.class, () -> resourceService.active("", 0));
-        mvc.perform(get("/resources").with(authentication(old))).andExpect(status().isForbidden());
+        mvc.perform(get("/resources").with(authentication(old))).andExpect(redirectedUrl("/login?expired"));
     }
 
     @Test
