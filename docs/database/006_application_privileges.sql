@@ -6,7 +6,7 @@ BEGIN;
 DO $security$
 DECLARE obj record;
 BEGIN
-    IF current_database() NOT IN ('iam_db', 'iam_test') THEN
+    IF current_database() NOT IN ('iam_db', 'iam_test', 'iam_showcase') THEN
         RAISE EXCEPTION 'Unexpected database';
     END IF;
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = current_user AND rolsuper) THEN

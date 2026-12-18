@@ -66,3 +66,5 @@ logs/
 *.backup
 hs_err_pid*
 .test-postgres/
+.showcase-postgres/
+.showcase-postgres-verification/

@@ -68,3 +68,10 @@ migracija, poslednji administrator pri konkurenciji i rollback opoziva sesija.
 Rezultat matrice: **48/48 (100%) privremeno definisanih zahteva ima povezanu
 uspešnu automatizovanu proveru**. Ovo nije procenat svih mogućih test scenarija
 niti potvrda usklađenosti sa još nedostavljenom zvaničnom specifikacijom.
+
+## Dodatne provere demonstracione pripreme
+
+ShowcaseIntegrationTest ima šest uspešnih testova tačnih brojeva i odnosa,
+ponovljivosti i očuvanja lozinki, zabrane glavne baze, odbijanja postojećih podataka,
+validacije lozinke i transakcionog rollback-a. To su zahtevi za razvojni demo alat,
+vođeni odvojeno od prethodnih 48 funkcionalnih IAM zahteva i njihovog procenta.

@@ -1,8 +1,51 @@
 # IAM Portal — status projekta
 
-Ažurirano: 16. decembar 2026. Završena bezbednosna revizija i automatizovano testiranje; ručna primena SQL zaštite glavne baze ostaje otvorena.
+Ažurirano: 18. decembar 2026. Završna priprema demonstracije i nezavisnog pregleda.
 Java 21, Spring Boot 4.2.0, PostgreSQL 19; modularni monolit sa tri sloja, paket rs.metropolitan.iam.
 Komunikacija, dokumentacija i korisnički interfejs su na srpskom jeziku, latinicom, u UTF-8.
+
+## Završna priprema — aktuelno stanje
+- Korisnik je primenio SQL 005/006. Read-only proverom potvrđeni su security_version,
+  iam_owner vlasništvo nad bazom, public šemom i sedam tabela, NOLOGIN vlasnik,
+  ograničeni iam_user, audit SELECT/INSERT bez UPDATE/DELETE/TRUNCATE.
+  Aktivne JDBC konekcije koriste iam_user; glavna login stranica vraća HTTP 200.
+  Migracije nisu ponovo izvršavane na glavnoj bazi i poslovni podaci nisu menjani.
+- ShowcaseInitializer: eksplicitni IAM_SHOWCASE_ENABLED=true i dev profil,
+  dodatna provera imena zasebne baze iam_showcase; odbijanje neprazne nepoznate baze.
+  Jedna transakcija i advisory zaključavanja, marker za ponovljivost; bez resetovanja
+  korisnika, lozinki ili istorije. Interfejs označava sintetičku demonstraciju.
+- Ciljni početni skup: 15 korisnika, 5 uloga, 10 resursa, 30 zahteva
+  (SUBMITTED 6, APPROVED 5, COMPLETED 12, REJECTED 4, REVOKED 3), 12 pristupa,
+  91 audit događaj. Datumi pokrivaju 30 UTC dana. Stefan ima slobodne resurse 4–10.
+- scripts/start-showcase.ps1 provereno instalira aktuelnu schema.sql i SQL 006
+  na praznom odvojenom klasteru, zatim pokreće aplikaciju uz validate i iam_user.
+  Primarni showcase: 127.0.0.1:8081, baza 55433. Posebna kopija na 8082/55434
+  služi browser proverama, da osnovni skup ne bude promenjen.
+- **clean verify: 161 test, 0 neuspeha, 0 grešaka, 0 preskočenih; BUILD SUCCESS.**
+  Šest novih testova proverava fixture, poslovne odnose, ponovljivost, očuvanje
+  lozinke, zabranu glavne/neprazne baze, validaciju lozinke i rollback.
+- JaCoCo: linije 874/905 (96,57%), grane 415/470 (88,30%), metode 321/336 (95,54%),
+  klase 58/59 (98,31%). Nema isključenja, prag 80% je zadovoljen.
+- Posle zaustavljanja IAM aplikacije završni clean verify izvršen je iz korena projekta na izolovanoj iam_test bazi. Portovi 8080–8082 su slobodni, a glavni PostgreSQL ostaje uključen.
+- Nova dokumentacija: README.md, docs/demo-scenario.md, uputstvo za migracionu
+  skriptu i završni snimci u docs/screenshots/final. Migraciona skripta iz prethodnog
+  koraka uključena je u završnu isporuku. Postojeće migracije nisu menjane po smislu;
+  SQL 006 sada dozvoljava i ime izolovane baze iam_showcase.
+- Stvarni Chromium: uspešne prijave/odjave svih pet uloga; Stefan podnosi tri
+  zahteva, Bojan odobrava, Nikola realizuje, Filip odbija, Stefan povlači;
+  Milan pregleda audit/statistiku i dobija zabranu pristupa administraciji.
+  Verifikaciona kopija ima 33 zahteva/13 pristupa nakon scenarija; trajni skup
+  ostaje 30/12. Sačuvano svih 18 PNG snimaka (17 desktop 1920×1080, jedan 390×844).
+- Izvorni kod i resursi testirane kopije upoređeni SHA-256 otiscima sa radnim
+  stablom: bez razlika. Arhiva se pravi skriptom scripts/create-review-archive.ps1,
+  bez .git/.idea, dumpova, lozinki, lokalnih konfiguracija ili nepotrebnih binarnih
+  datoteka. JUnit XML u arhivi ne sadrži JVM properties ni runtime stdout/stderr;
+  rezultati testova su očuvani. Pregled Git istorije nema imena autora ili e-mailove.
+- Nema GitHub objavljivanja niti prepisivanja Git istorije. Završni commit treba
+  posmatrati kao petnaesti razvojni commit, sa funkcionalno povezanim završnim materijalima.
+
+Sledeći odeljci čuvaju rezultate prethodnih faza; njihove tadašnje napomene o
+neprimenjenim migracijama zamenjene su potvrdom iz ovog odeljka.
 
 ## Bezbednosna revizija i kvalitet
 - Opoziv sesija preko users.security_version: promena statusa, lozinke, uloga ili
@@ -155,12 +198,13 @@ zajedničkim PostgreSQL transakcijskim zaključavanjem. SQL: docs/database/schem
 | af56ba0 | Implement searchable audit history and access controls |
 | b4751df | Add role-based dashboard and system statistics |
 | 3e21bd5 | Refine enterprise IAM portal interface and reusable UI components |
-| Završni commit ove faze | Harden IAM security and add comprehensive test coverage |
+| af27108 | Harden IAM security and add comprehensive test coverage |
+| Završni commit dokumentovan ovom verzijom | Prepare isolated showcase and final project review package |
 
 Poslednji red označava commit koji sadrži ovu verziju dokumenta; ID daje
-`git log -1 --oneline feature/security-quality-review`. Faza se isporučuje spajanjem
-feature/security-quality-review u develop nakon uspešnih provera. Bez GitHub objavljivanja.
-Ukupno četrnaest smislenih razvojnih commit-a nakon ove faze.
+`git log -1 --oneline feature/final-showcase`. Faza se isporučuje spajanjem
+feature/final-showcase u develop nakon uspešnih provera. Bez GitHub objavljivanja.
+Ukupno petnaest smislenih razvojnih commit-a nakon ove faze.
 
 ## Datoteke faze audit/statistika
 Nove datoteke (Java putanje od src/main/java/rs/metropolitan/iam):
@@ -250,3 +294,19 @@ Detaljna uputstva, odbijanje, povlačenje, promenljive okruženja i migracije: d
 - Sledeći zadatak: administratorska primena SQL 005 i 006, završna demonstracija i usklađivanje privremene matrice sa zvaničnim fakultetskim zahtevima.
 
 Ažurirati ovaj dokument nakon svake završene razvojne faze.
+
+## Priprema primene migracija — 18.12.2026.
+- Provereno: u glavnoj `iam_db` nedostaje `users.security_version`; svih sedam
+  tabela poseduje `iam_user`, koji još ima UPDATE i DELETE pravo nad audit zapisima.
+- IAM nije bio pokrenut; PostgreSQL na portu 5432 ostavljen je uključen.
+- Napravljen je Custom backup izvan repozitorijuma:
+  `C:\IAM-Backup\iam_db_before_005_006_20261218_111309.dump` (22.724 bajta).
+  `pg_restore --list` uspešno je pročitao katalog arhive (74 reda izlaza).
+- Postojeća konfiguracija nije omogućila administratorsku prijavu bez unosa
+  lozinke. Migracije nisu primenjene i glavna baza nije izmenjena.
+- Dodata je `scripts/apply-main-migrations.ps1` za interaktivni administratorski
+  unos, novi backup, primenu 005/006, proveru integriteta/privilegija i pokretanje
+  aplikacije. Uputstvo: `docs/database/apply-main-migrations.md`.
+- PowerShell parser nije prijavio sintaksne greške. Skripta nije u celosti
+  izvršena; pokretanje aplikacije i HTTP provera čekaju uspešne migracije.
+- Nisu pokretani novi Maven testovi niti pravljen novi Git commit.

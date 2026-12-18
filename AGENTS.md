@@ -89,3 +89,10 @@ JaCoCo verify meri sav aplikacioni Java kod i zahteva najmanje 80% linija, bez
 neopravdanih isključenja. Funkcionalnu matricu voditi odvojeno od pokrivenosti koda.
 SQL 005 i 006 provereni su u iam_test; njihova primena u glavnoj bazi je ručni
 administratorski korak opisan u docs/security-review.adoc.
+## Izolovana završna demonstracija
+Showcase podaci zahtevaju dev profil, IAM_SHOWCASE_ENABLED=true i zasebnu bazu
+iam_showcase. Ne puniti glavnu iam_db sintetičkom istorijom. Nepoznata neprazna baza
+se odbija; inicijalizacija je transakcijska, ponovljiva i ne resetuje lozinke.
+Interfejs jasno označava sintetičke podatke. Browser izmene izvršavati u odvojenoj
+verifikacionoj kopiji kako početni skup za odbranu ostane očuvan.
+SQL 005/006 su 18.12.2026. potvrđeni kao primenjeni u glavnoj bazi; ne ponavljati ih.
